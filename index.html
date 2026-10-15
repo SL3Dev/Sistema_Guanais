@@ -25,12 +25,14 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     
     <!-- Phosphor Icons (Modern) -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Ícones Phosphor: versão fixa e só o peso usado (o script sem versão às vezes não carregava o peso "regular") -->
+    <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
     
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="css/style.css?v=9">
+    <link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
+    <a href="#mainTabContent" class="skip-link">Pular para o conteúdo</a>
 
 <!-- TELA DE LOGIN -->
 <div id="loginScreen" class="login-container">
@@ -80,17 +82,17 @@
             </div>
             <div>
                 <h5 id="headerSystemName" class="mb-0 fw-semibold" style="font-family: var(--font-display); color: var(--cinza-txt);">Espaço Guanais</h5>
-                <small id="headerSystemSubtitle" class="text-muted" style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px;">Gestão Integrada</small>
+                <small id="headerSystemSubtitle" class="text-muted" style="font-size: .75rem; text-transform: uppercase; letter-spacing: 0.5px;">Gestão Integrada</small>
             </div>
         </div>
 
         <!-- Busca Global / Atalho da Paleta de Comando -->
         <div class="d-none d-lg-flex position-relative mx-3" style="min-width: 300px;">
-            <input type="text" id="globalSearch" class="form-control border-0 shadow-sm ps-5 bg-light"
+            <input type="text" id="globalSearch" aria-label="Buscar paciente ou ação" class="form-control border-0 shadow-sm ps-5 bg-light"
                    placeholder="Buscar paciente ou ação..." readonly style="border-radius: 10px; cursor: pointer;"
                    onclick="abrirPaleta()" onfocus="this.blur(); abrirPaleta();">
             <i class="ph ph-magnifying-glass position-absolute top-50 translate-middle-y ms-3 text-muted"></i>
-            <kbd class="position-absolute top-50 translate-middle-y end-0 me-3" style="font-size:.7rem; padding:2px 6px; border-radius:4px; background:var(--crema); border:1px solid var(--border-light); color:var(--cinza-muted);">Ctrl K</kbd>
+            <kbd class="position-absolute top-50 translate-middle-y end-0 me-3" style="font-size: .75rem; padding:2px 6px; border-radius:4px; background:var(--crema); border:1px solid var(--border-light); color:var(--cinza-muted);">Ctrl K</kbd>
             <div id="globalSearchResults" class="position-absolute w-100 bg-white shadow-lg rounded-3 mt-2 d-none"
                  style="top: 100%; z-index: 1050; max-height: 300px; overflow-y: auto;"></div>
         </div>
@@ -181,7 +183,7 @@
         </ul>
 
         <!-- Conteúdo das Abas -->
-        <div class="tab-content" id="mainTabContent">
+        <div class="tab-content" id="mainTabContent" tabindex="-1">
             
             <!-- DASHBOARD / INÍCIO -->
             <div class="tab-pane fade show active" id="dashboard" role="tabpanel">
@@ -191,7 +193,7 @@
                 </div>
 
                 <div class="row g-3 mb-2">
-                    <div class="col-md-3">
+                    <div class="col-6 col-md-3">
                         <div class="dash-card dash-card-clicavel" onclick="abrirPreviewCard('sessoesHoje', this)">
                             <div class="dash-card-head">
                                 <div class="dash-icon"><i class="ph ph-calendar-check"></i></div>
@@ -202,7 +204,7 @@
                             <svg class="dash-sparkline" id="sparkSessoesHoje" viewBox="0 0 100 30" preserveAspectRatio="none"></svg>
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-6 col-md-3">
                         <div class="dash-card dash-card-clicavel" onclick="abrirPreviewCard('pacientesAtivos', this)">
                             <div class="dash-card-head">
                                 <div class="dash-icon"><i class="ph ph-users"></i></div>
@@ -213,7 +215,7 @@
                             <svg class="dash-sparkline" id="sparkPacientesAtivos" viewBox="0 0 100 30" preserveAspectRatio="none"></svg>
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-6 col-md-3">
                         <div class="dash-card dash-card-clicavel" onclick="abrirPreviewCard('statusSessoes', this)">
                             <div class="dash-card-head">
                                 <div class="dash-icon"><i class="ph ph-chart-pie-slice"></i></div>
@@ -224,7 +226,7 @@
                             <svg class="dash-sparkline" id="sparkStatusResumo" viewBox="0 0 100 30" preserveAspectRatio="none"></svg>
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-6 col-md-3">
                         <div class="dash-card dash-card-clicavel" onclick="abrirPreviewCard('resumoFinanceiro', this)">
                             <div class="dash-card-head">
                                 <div class="dash-icon"><i class="ph ph-currency-circle-dollar"></i></div>
@@ -242,6 +244,9 @@
                     <div class="dash-card-popover-titulo" id="dashCardPopoverTitulo"></div>
                     <div class="dash-card-popover-lista" id="dashCardPopoverLista"></div>
                 </div>
+
+                <!-- Indicadores (mês atual) -->
+                <div class="row g-3 mt-1" id="dashIndicadores"></div>
 
                 <!-- Alertas da Agenda -->
                 <div class="row mt-3">
@@ -321,7 +326,7 @@
                         <div class="dash-card clickable" id="cardExcecoes">
                             <div class="dash-icon dash-icon-warning"><i class="ph ph-warning-circle"></i></div>
                             <div class="dash-label">Exceções</div>
-                            <div class="dash-value" id="dashExcecoes" style="color: var(--ouro);">0</div>
+                            <div class="dash-value" id="dashExcecoes" style="color: var(--ouro-texto);">0</div>
                         </div>
                     </div>
                     <div class="col-md-3">
@@ -338,10 +343,10 @@
                     <h6 class="mb-3" style="color: var(--verde-escuro); font-weight: 700;"><i class="ph ph-funnel me-2"></i>Filtros de Agenda</h6>
                     <div class="row g-2">
                         <div class="col-md-3">
-                            <input type="text" id="filtroNome" class="form-control" placeholder="🔍 Buscar paciente...">
+                            <input type="text" id="filtroNome" aria-label="Buscar paciente na agenda" class="form-control" placeholder="🔍 Buscar paciente...">
                         </div>
                         <div class="col-md-2">
-                            <select id="filtroPacote" class="form-select">
+                            <select id="filtroPacote" aria-label="Filtrar por tipo de pacote" class="form-select">
                                 <option value="">Todos pacotes</option>
                                 <option>Quinzenal</option>
                                 <option>Mensal</option>
@@ -349,7 +354,7 @@
                             </select>
                         </div>
                         <div class="col-md-2">
-                            <select id="filtroStatus" class="form-select">
+                            <select id="filtroStatus" aria-label="Filtrar por status da sessão" class="form-select">
                                 <option value="">Todos status</option>
                                 <option>Agendado</option>
                                 <option>Confirmado</option>
@@ -360,14 +365,19 @@
                             </select>
                         </div>
                         <div class="col-md-2">
-                            <select id="filtroUnidade" class="form-select">
+                            <select id="filtroUnidade" aria-label="Filtrar por unidade" class="form-select">
                                 <option value="">Todas unidades</option>
                                 <option>ANIMO</option>
                                 <option>ESPAÇO GUANAIS</option>
                             </select>
                         </div>
                         <div class="col-md-2">
-                            <input type="date" id="filtroData" class="form-control" onchange="renderAgenda()">
+                            <input type="date" id="filtroData" aria-label="Filtrar por data" class="form-control" onchange="renderAgenda()">
+                        </div>
+                        <div class="col-md-3" id="filtroPsicologaBox">
+                            <select id="filtroPsicologa" aria-label="Filtrar por psicóloga" class="form-select" onchange="renderAgenda()">
+                                <option value="">Todas as psicólogas</option>
+                            </select>
                         </div>
                         <div class="col-md-3 d-flex gap-2">
                             <button class="btn btn-verde flex-grow-1" onclick="filtrarHoje()">
@@ -473,10 +483,10 @@
                             <div class="p-3 bg-light border-bottom">
                                 <div class="row g-2">
                                     <div class="col-md-8">
-                                        <input type="text" id="buscaPaciente" class="form-control" placeholder="🔍 Buscar paciente por nome, CPF ou telefone...">
+                                        <input type="text" id="buscaPaciente" aria-label="Buscar paciente por nome, CPF ou telefone" class="form-control" placeholder="🔍 Buscar paciente por nome, CPF ou telefone...">
                                     </div>
                                     <div class="col-md-4">
-                                        <select id="filtroStatusPaciente" class="form-select" onchange="renderPacientes()">
+                                        <select id="filtroStatusPaciente" aria-label="Filtrar pacientes por status" class="form-select" onchange="renderPacientes()">
                                             <option value="">Todos os status</option>
                                             <option>Ativo</option>
                                             <option>Em pausa</option>
@@ -537,33 +547,33 @@
                             </div>
                             <hr style="opacity: 0.3;">
                             <div class="p-2 rounded" style="background: rgba(255,255,255,0.1);">
-                                <small class="d-block text-uppercase mb-1" style="font-size: 0.65rem; opacity: 0.8;">Saldo Real (Lucro Consolidado)</small>
+                                <small class="d-block text-uppercase mb-1" style="font-size: .75rem; opacity: 0.8;">Saldo Real (Lucro Consolidado)</small>
                                 <h3 id="finSaldoReal" class="fw-bold mb-0">R$ 0,00</h3>
-                                <small class="text-white-50" style="font-size: 0.6rem;">(Líquido - Despesas Pagas)</small>
+                                <small class="text-white-50" style="font-size: .75rem;">(Líquido - Despesas Pagas)</small>
                             </div>
                         </div>
                         
                         <!-- Formulário de Lançamento -->
                         <div class="caixa-guanais card-accent-ouro">
-                            <h5 class="mb-4" style="color: var(--ouro); font-weight: 700;"><i class="ph ph-coins me-2"></i>Lançar Recebimento</h5>
+                            <h5 class="mb-4" style="color: var(--ouro-texto); font-weight: 700;"><i class="ph ph-coins me-2"></i>Lançar Recebimento</h5>
                             <form id="financeiroForm">
                                 <input type="hidden" id="finEditId" value="">
                                 <div class="mb-3">
-                                    <label class="form-label">Paciente *</label>
+                                    <label for="finPaciente" class="form-label">Paciente *</label>
                                     <select id="finPaciente" class="form-select" required>
                                         <option value="">Selecione um paciente</option>
                                     </select>
                                 </div>
                                 <div class="row g-2 mb-3">
                                     <div class="col-6">
-                                        <label class="form-label">Clínica</label>
+                                        <label for="finClinica" class="form-label">Clínica</label>
                                         <select id="finClinica" class="form-select">
                                             <option>ANIMO</option>
                                             <option>ESPAÇO GUANAIS</option>
                                         </select>
                                     </div>
                                     <div class="col-6">
-                                        <label class="form-label">Pacote</label>
+                                        <label for="finTipoPacote" class="form-label">Pacote</label>
                                         <select id="finTipoPacote" class="form-select">
                                             <option value="">Selecione</option>
                                             <option>Quinzenal</option>
@@ -574,21 +584,21 @@
                                 </div>
                                 <!-- NOVO CAMPO: Início do Pacote -->
                                 <div class="mb-3">
-                                    <label class="form-label">Início do Pacote</label>
+                                    <label for="finDataInicio" class="form-label">Início do Pacote</label>
                                     <input type="date" id="finDataInicio" class="form-control">
                                 </div>
                                 <div class="row g-2 mb-3">
                                     <div class="col-6">
-                                        <label class="form-label">Data *</label>
+                                        <label for="finData" class="form-label">Data *</label>
                                         <input type="date" id="finData" class="form-control" required>
                                     </div>
                                     <div class="col-6">
-                                        <label class="form-label">Valor R$ *</label>
+                                        <label for="finValor" class="form-label">Valor R$ *</label>
                                         <input type="number" step="0.01" id="finValor" class="form-control" placeholder="0,00" required>
                                     </div>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Forma de Pagamento</label>
+                                    <label for="finForma" class="form-label">Forma de Pagamento</label>
                                     <select id="finForma" class="form-select">
                                         <option>Pix</option>
                                         <option>Dinheiro</option>
@@ -615,8 +625,8 @@
                                 <h5 class="mb-0" style="color: var(--verde-escuro); font-weight: 700;"><i class="ph ph-trend-up me-2"></i>Lançamentos Financeiros</h5>
                             </div>
                             <div class="p-3 bg-light border-bottom d-flex gap-2 flex-wrap">
-                                <input type="month" id="finMesFiltro" class="form-control" style="max-width: 180px;">
-                                <select id="finClinicaFiltro" class="form-select" style="max-width: 200px;">
+                                <input type="month" id="finMesFiltro" aria-label="Mês do financeiro" class="form-control" style="max-width: 180px;">
+                                <select id="finClinicaFiltro" aria-label="Filtrar financeiro por clínica" class="form-select" style="max-width: 200px;">
                                     <option value="">Todas clínicas</option>
                                     <option>ANIMO</option>
                                     <option>ESPAÇO GUANAIS</option>
@@ -662,37 +672,37 @@
                             <form id="despesaForm">
                                 <input type="hidden" id="despesaEditId" value="">
                                 <div class="mb-3">
-                                    <label class="form-label">Descrição *</label>
+                                    <label for="despDesc" class="form-label">Descrição *</label>
                                     <input type="text" id="despDesc" class="form-control" placeholder="Ex: Aluguel, Luz, Internet..." required>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Categoria</label>
+                                    <label for="despCat" class="form-label">Categoria</label>
                                     <select id="despCat" class="form-select">
                                         <option>Fixa</option>
                                         <option>Extra/Investimento</option>
                                     </select>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Valor Total R$ *</label>
+                                    <label for="despValor" class="form-label">Valor Total R$ *</label>
                                     <input type="number" step="0.01" id="despValor" class="form-control" placeholder="0,00" required>
                                 </div>
                                 <div class="row g-2 mb-3">
                                     <div class="col-6">
-                                        <label class="form-label">Parcelas</label>
+                                        <label for="despParcelas" class="form-label">Parcelas</label>
                                         <input type="number" id="despParcelas" class="form-control" placeholder="1" value="1" min="1">
                                     </div>
                                     <div class="col-6">
-                                        <label class="form-label">Pagas</label>
+                                        <label for="despPagas" class="form-label">Pagas</label>
                                         <input type="number" id="despPagas" class="form-control" placeholder="0" value="0" min="0">
                                     </div>
                                 </div>
                                 <div class="row g-2 mb-4">
                                     <div class="col-6">
-                                        <label class="form-label">Dia Vencimento</label>
+                                        <label for="despDiaVenc" class="form-label">Dia Vencimento</label>
                                         <input type="number" id="despDiaVenc" class="form-control" placeholder="Dia" min="1" max="31">
                                     </div>
                                     <div class="col-6">
-                                        <label class="form-label">Início</label>
+                                        <label for="despDataInicio" class="form-label">Início</label>
                                         <input type="date" id="despDataInicio" class="form-control">
                                     </div>
                                 </div>
@@ -746,7 +756,7 @@
                     
                     <form id="atendimentoForm">
                         <div class="mb-4">
-                            <label class="form-label">Paciente *</label>
+                            <label for="atendPaciente" class="form-label">Paciente *</label>
                             <select id="atendPaciente" class="form-select form-select-lg" style="font-size: 1rem;" required>
                                 <option value="">Selecione um paciente</option>
                             </select>
@@ -755,15 +765,15 @@
                         
                         <div class="row g-3 mb-4">
                             <div class="col-md-4">
-                                <label class="form-label">Data do Atendimento *</label>
+                                <label for="atendData" class="form-label">Data do Atendimento *</label>
                                 <input type="date" id="atendData" class="form-control" required>
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label">Horário</label>
+                                <label for="atendHora" class="form-label">Horário</label>
                                 <input type="time" id="atendHora" class="form-control" step="300">
                             </div>
                             <div class="col-md-5">
-                                <label class="form-label">Tipo de Pacote</label>
+                                <label for="atendPacoteTipo" class="form-label">Tipo de Pacote</label>
                                 <select id="atendPacoteTipo" class="form-select">
                                     <option>Quinzenal</option>
                                     <option>Mensal</option>
@@ -773,13 +783,13 @@
                         </div>
                         
                         <div class="mb-4">
-                            <label class="form-label">Início do Pacote *</label>
+                            <label for="atendInicioPacote" class="form-label">Início do Pacote *</label>
                             <input type="date" id="atendInicioPacote" class="form-control" required>
                         </div>
                         
                         <div class="row g-3 mb-4">
                             <div class="col-md-6">
-                                <label class="form-label">Status</label>
+                                <label for="atendStatus" class="form-label">Status</label>
                                 <select id="atendStatus" class="form-select">
                                     <option>Agendado</option>
                                     <option selected>Confirmado</option>
@@ -790,7 +800,7 @@
                                 </select>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label">Unidade</label>
+                                <label for="atendUnidade" class="form-label">Unidade</label>
                                 <select id="atendUnidade" class="form-select">
                                     <option>ANIMO</option>
                                     <option>ESPAÇO GUANAIS</option>
@@ -800,7 +810,7 @@
 
                         <div class="mb-4">
                             <div class="p-3 rounded-3" style="background: rgba(14,165,233,0.06); border: 1px solid rgba(14,165,233,0.2);">
-                                <label class="form-label fw-semibold mb-2">
+                                <label for="atenEvolucao" class="form-label fw-semibold mb-2">
                                     <i class="bi bi-journal-medical me-2"></i>Evolução Clínica (Prontuário)
                                 </label>
                                 <textarea id="atenEvolucao" class="form-control" rows="5" placeholder="Registros clínicos da sessão..."></textarea>
@@ -835,17 +845,17 @@
                             <h5 class="mb-4" style="color: var(--verde-escuro); font-weight: 700;"><i class="bi bi-funnel me-2"></i>Filtros de Relatórios</h5>
                             <div class="row g-3">
                                 <div class="col-md-3">
-                                    <label class="form-label">Período (Mês)</label>
+                                    <label for="relatorioMes" class="form-label">Período (Mês)</label>
                                     <input type="month" id="relatorioMes" class="form-control">
                                 </div>
                                 <div class="col-md-3">
-                                    <label class="form-label">Paciente</label>
+                                    <label for="relatorioPaciente" class="form-label">Paciente</label>
                                     <select id="relatorioPaciente" class="form-select">
                                         <option value="">Todos os pacientes</option>
                                     </select>
                                 </div>
                                 <div class="col-md-3">
-                                    <label class="form-label">Clínica</label>
+                                    <label for="relatorioClinica" class="form-label">Clínica</label>
                                     <select id="relatorioClinica" class="form-select">
                                         <option value="">Todas as clínicas</option>
                                         <option>ANIMO</option>
@@ -853,12 +863,13 @@
                                     </select>
                                 </div>
                                 <div class="col-md-3">
-                                    <label class="form-label">Tipo de Relatório</label>
+                                    <label for="relatorioTipo" class="form-label">Tipo de Relatório</label>
                                     <select id="relatorioTipo" class="form-select" onchange="aplicarFiltroTipoRelatorio()">
                                         <option value="todos">Todos</option>
                                         <option value="atendimentos">Atendimentos</option>
                                         <option value="financeiro">Financeiro</option>
                                         <option value="pacientes">Pacientes</option>
+                                        <option value="repasse">Repasse por psicóloga</option>
                                     </select>
                                 </div>
                                 <div class="col-md-3 d-flex align-items-end gap-2">
@@ -936,7 +947,7 @@
                     <div class="col-12" id="blocoRelFinanceiro">
                         <div class="table-wrap">
                             <div class="p-4 bg-white border-bottom">
-                                <h5 class="mb-0" style="color: var(--ouro); font-weight: 700;"><i class="bi bi-cash-coin me-2"></i>Relatório Financeiro</h5>
+                                <h5 class="mb-0" style="color: var(--ouro-texto); font-weight: 700;"><i class="bi bi-cash-coin me-2"></i>Relatório Financeiro</h5>
                             </div>
                             <div class="table-responsive">
                                 <table class="table-custom mb-0" id="relatorioFinanceiroTable">
@@ -963,11 +974,53 @@
                         </div>
                     </div>
 
+                    <!-- Repasse por psicóloga -->
+                    <div class="col-12" id="blocoRelRepasse" style="display:none;">
+                        <div class="table-wrap">
+                            <div class="p-4 bg-white border-bottom d-flex justify-content-between align-items-center flex-wrap gap-3">
+                                <div>
+                                    <h5 class="mb-0" style="color: var(--verde-escuro); font-weight: 700;"><i class="ph ph-hand-coins me-2"></i>Repasse por psicóloga</h5>
+                                    <small class="text-muted">Valor da sessão = valor do pacote vigente ÷ nº de sessões do pacote. Use o mês do filtro acima.</small>
+                                </div>
+                                <div class="d-flex align-items-center gap-3 flex-wrap">
+                                    <div class="input-group input-group-sm" style="width: 170px;">
+                                        <span class="input-group-text">Repasse</span>
+                                        <input type="number" id="repassePercentual" aria-label="Percentual de repasse" class="form-control" min="0" max="100" step="1" value="50" onchange="carregarRepasse()">
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input" type="checkbox" id="repasseFaltas" onchange="carregarRepasse()">
+                                        <label class="form-check-label small" for="repasseFaltas">Incluir faltas</label>
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-success" onclick="exportarRepasseCSV()"><i class="bi bi-download me-1"></i>CSV</button>
+                                </div>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table-custom mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Psicóloga</th>
+                                            <th class="text-center">Pacientes</th>
+                                            <th class="text-center">Sessões realizadas</th>
+                                            <th class="text-center">Faltas</th>
+                                            <th class="text-end">Valor das sessões</th>
+                                            <th class="text-end">Repasse</th>
+                                            <th class="text-end">Clínica</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="repasseTbody">
+                                        <tr><td colspan="7" class="text-center text-muted py-4">Escolha o mês e clique em "Gerar Relatórios"</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Relatório de Pacientes -->
                     <div class="col-12" id="blocoRelPacientes">
                         <div class="table-wrap">
                             <div class="p-4 bg-white border-bottom">
-                                <h5 class="mb-0" style="color: #5B8A9A; font-weight: 700;"><i class="bi bi-people me-2"></i>Relatório de Pacientes</h5>
+                                <h5 class="mb-0" style="color: #4A707D; font-weight: 700;"><i class="bi bi-people me-2"></i>Relatório de Pacientes</h5>
                             </div>
                             <div class="table-responsive">
                                 <table class="table-custom mb-0" id="relatorioPacientesTable">
@@ -1006,7 +1059,7 @@
                                 <h5 class="mb-0" style="color: var(--verde-escuro); font-weight: 700;"><i class="bi bi-journal-medical me-2"></i>Sessões para Prontuário</h5>
                             </div>
                             <div class="p-3 bg-light border-bottom">
-                                <input type="text" id="prontuarioBusca" class="form-control" placeholder="Buscar por paciente..." oninput="renderProntuarioLista()">
+                                <input type="text" id="prontuarioBusca" aria-label="Buscar paciente no prontuário" class="form-control" placeholder="Buscar por paciente..." oninput="renderProntuarioLista()">
                             </div>
                             <div id="prontuarioTimeline" class="prontuario-timeline"></div>
                         </div>
@@ -1017,15 +1070,15 @@
                             <input type="hidden" id="prontuarioAtendimentoId">
                             <div class="row g-2 mb-3">
                                 <div class="col-md-8">
-                                    <label class="form-label">Paciente</label>
+                                    <label for="prontuarioPaciente" class="form-label">Paciente</label>
                                     <input type="text" id="prontuarioPaciente" class="form-control" readonly>
                                 </div>
                                 <div class="col-md-4">
-                                    <label class="form-label">Data</label>
+                                    <label for="prontuarioData" class="form-label">Data</label>
                                     <input type="text" id="prontuarioData" class="form-control" readonly>
                                 </div>
                             </div>
-                            <label class="form-label">Anotação</label>
+                            <label for="prontuarioEvolucao" class="form-label">Anotação</label>
                             <textarea id="prontuarioEvolucao" class="form-control" rows="11" placeholder="Selecione uma sessão para editar o prontuário..."></textarea>
                             <div class="d-flex justify-content-end mt-3">
                                 <button type="button" class="btn btn-verde" onclick="salvarProntuarioModulo()">
@@ -1082,23 +1135,23 @@
                             <h5 class="mb-4" style="color: var(--verde-escuro); font-weight: 700;"><i class="bi bi-person-plus me-2"></i>Novo Usuário</h5>
                             <form id="usuarioForm">
                                 <div class="mb-3">
-                                    <label class="form-label">Usuário *</label>
+                                    <label for="usuUsuario" class="form-label">Usuário *</label>
                                     <input type="text" id="usuUsuario" class="form-control" placeholder="Nome de usuário" required>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Senha *</label>
+                                    <label for="usuSenha" class="form-label">Senha *</label>
                                     <input type="password" id="usuSenha" class="form-control" placeholder="Senha de acesso" required>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Nome Completo *</label>
+                                    <label for="usuNome" class="form-label">Nome Completo *</label>
                                     <input type="text" id="usuNome" class="form-control" placeholder="Nome completo" required>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Email</label>
+                                    <label for="usuEmail" class="form-label">Email</label>
                                     <input type="email" id="usuEmail" class="form-control" placeholder="email@exemplo.com">
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Tipo de Usuário</label>
+                                    <label for="usuTipo" class="form-label">Tipo de Usuário</label>
                                     <select id="usuTipo" class="form-select">
                                         <option value="secretaria">Secretaria</option>
                                         <option value="terapeuta">Terapeuta</option>
@@ -1107,18 +1160,18 @@
                                     </select>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Foto de Perfil (URL opcional)</label>
+                                    <label for="usuFotoPerfil" class="form-label">Foto de Perfil (URL opcional)</label>
                                     <input type="text" id="usuFotoPerfil" class="form-control" placeholder="https://...">
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Upload de Foto de Perfil (opcional)</label>
+                                    <label for="usuFotoPerfilFile" class="form-label">Upload de Foto de Perfil (opcional)</label>
                                     <input type="file" id="usuFotoPerfilFile" class="form-control" accept="image/*">
                                     <small class="text-muted">Se enviar arquivo, ele terá prioridade sobre a URL.</small>
                                 </div>
                                 <div id="camposPsicologa" class="d-none border rounded p-3 mb-3" style="background: var(--verde-pale);">
                                     <h6 class="mb-3"><i class="bi bi-heart-pulse me-2"></i>Dados da Psicóloga</h6>
                                     <div class="mb-2">
-                                        <label class="form-label">Tipo de abordagem *</label>
+                                        <label for="usuAbordagem" class="form-label">Tipo de abordagem *</label>
                                         <select id="usuAbordagem" class="form-select">
                                             <option value="">Selecione</option>
                                             <option>Psicologia Clínica</option>
@@ -1129,26 +1182,26 @@
                                         </select>
                                     </div>
                                     <div class="mb-2">
-                                        <label class="form-label">Temas de atuação *</label>
+                                        <label for="usuTemas" class="form-label">Temas de atuação *</label>
                                         <input type="text" id="usuTemas" class="form-control" placeholder="Luto, conflitos, depressão, psicologia organizacional...">
                                     </div>
                                     <div class="mb-2">
-                                        <label class="form-label">Formação acadêmica *</label>
+                                        <label for="usuFormacaoAcademica" class="form-label">Formação acadêmica *</label>
                                         <textarea id="usuFormacaoAcademica" class="form-control" rows="2" placeholder="Graduação, especializações..."></textarea>
                                     </div>
                                     <div class="row g-2">
                                         <div class="col-md-6">
-                                            <label class="form-label">Idiomas *</label>
+                                            <label for="usuIdiomas" class="form-label">Idiomas *</label>
                                             <input type="text" id="usuIdiomas" class="form-control" placeholder="Português, Inglês...">
                                         </div>
                                         <div class="col-md-3">
-                                            <label class="form-label">Idade *</label>
+                                            <label for="usuIdade" class="form-label">Idade *</label>
                                             <input type="number" id="usuIdade" class="form-control" min="18" max="99">
                                         </div>
                                     </div>
                             <small class="text-muted d-block mt-2">Dica: você pode usar URL ou upload para aparecer no canto superior direito do dashboard.</small>
                                     <div class="mt-2">
-                                        <label class="form-label">Tipo de psicoterapia *</label>
+                                        <label for="usuTipoPsicoterapia" class="form-label">Tipo de psicoterapia *</label>
                                         <input type="text" id="usuTipoPsicoterapia" class="form-control" placeholder="Psicoterapia individual, casal, grupo...">
                                     </div>
                                 </div>
@@ -1195,7 +1248,7 @@
             <!-- Nomes do Sistema -->
             <div class="row g-4 mb-4">
                 <div class="col-md-6">
-                    <label class="form-label fw-bold">Nome Principal do Sistema</label>
+                    <label for="configNomeSistema" class="form-label fw-bold">Nome Principal do Sistema</label>
                     <div class="input-group">
                         <input type="text" id="configNomeSistema" class="form-control" placeholder="Ex: Espaço Guanais">
                         <button class="btn btn-verde" onclick="salvarIdentidadeSistema()">
@@ -1205,7 +1258,7 @@
                     <small class="text-muted">Exibido no Login, Seleção de Módulos e Cabeçalho.</small>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label fw-bold">Subtítulo / Slogan</label>
+                    <label for="configSubtituloSistema" class="form-label fw-bold">Subtítulo / Slogan</label>
                     <div class="input-group">
                         <input type="text" id="configSubtituloSistema" class="form-control" placeholder="Ex: Gestão Integrada">
                         <button class="btn btn-verde" onclick="salvarIdentidadeSistema()">
@@ -1263,7 +1316,32 @@
 
                 <div class="tab-pane fade" id="configDados" role="tabpanel">
 
-                
+                <!-- Termo LGPD e dados do recibo -->
+                <div class="row g-4">
+                    <div class="col-lg-7">
+                        <div class="caixa-guanais h-100">
+                            <h5 class="mb-1" style="color: var(--verde-escuro); font-weight: 700;"><i class="ph ph-shield-check me-2"></i>Termo de consentimento (LGPD)</h5>
+                            <p class="small text-muted mb-3">Ao mudar o texto, aumente a versão: os pacientes que aceitaram a versão anterior aparecem como pendentes de novo aceite.</p>
+                            <div class="mb-2">
+                                <label for="cfgTermoVersao" class="form-label">Versão</label>
+                                <input type="text" id="cfgTermoVersao" class="form-control" style="max-width: 140px;" maxlength="20">
+                            </div>
+                            <textarea id="cfgTermoTexto" class="form-control mb-3" rows="10"></textarea>
+                            <button class="btn btn-verde" onclick="salvarConfigTermoRecibo('termo')"><i class="ph ph-check me-2"></i>Salvar termo</button>
+                        </div>
+                    </div>
+                    <div class="col-lg-5">
+                        <div class="caixa-guanais h-100">
+                            <h5 class="mb-1" style="color: var(--verde-escuro); font-weight: 700;"><i class="ph ph-receipt me-2"></i>Dados do recibo</h5>
+                            <p class="small text-muted mb-3">Aparecem no recibo do pacote.</p>
+                            <div class="mb-2"><label for="cfgReciboCnpj" class="form-label">CNPJ / CPF</label><input type="text" id="cfgReciboCnpj" class="form-control"></div>
+                            <div class="mb-2"><label for="cfgReciboEndereco" class="form-label">Endereço</label><input type="text" id="cfgReciboEndereco" class="form-control"></div>
+                            <div class="mb-3"><label for="cfgReciboResponsavel" class="form-label">Responsável (assinatura)</label><input type="text" id="cfgReciboResponsavel" class="form-control" placeholder="Nome e registro profissional"></div>
+                            <button class="btn btn-verde" onclick="salvarConfigTermoRecibo('recibo')"><i class="ph ph-check me-2"></i>Salvar dados do recibo</button>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Importação e Backup -->
                 <div class="row mt-4">
                     <div class="col-12">
@@ -1333,9 +1411,9 @@
                                 <label class="form-label fw-semibold">Pastas detectadas neste computador</label>
                                 <div id="backupNuvensDetectadas" class="mb-3"></div>
 
-                                <label class="form-label fw-semibold">Outra pasta (HD externo, rede, OneDrive da empresa...)</label>
+                                <label for="backupPastaManual" class="form-label fw-semibold">Outra pasta (HD externo, rede, OneDrive da empresa...)</label>
                                 <div class="input-group mb-3">
-                                    <input type="text" id="backupPastaManual" class="form-control" placeholder="Ex.: E:\Backups ou C:\Users\nome\OneDrive - Empresa">
+                                    <input type="text" id="backupPastaManual" aria-label="Outra pasta de destino do backup" class="form-control" placeholder="Ex.: E:\Backups ou C:\Users\nome\OneDrive - Empresa">
                                     <button class="btn btn-outline-secondary" type="button" onclick="adicionarDestinoBackup()"><i class="ph ph-plus me-1"></i>Adicionar</button>
                                 </div>
 
@@ -1352,17 +1430,17 @@
                                 </div>
                                 <div class="row g-3 mb-3">
                                     <div class="col-6">
-                                        <label class="form-label">Horário</label>
+                                        <label for="backupHorario" class="form-label">Horário</label>
                                         <input type="time" id="backupHorario" class="form-control">
                                         <div class="form-text">Se o PC estiver desligado nesse horário, o backup roda assim que ele for ligado no mesmo dia.</div>
                                     </div>
                                     <div class="col-6">
-                                        <label class="form-label">Manter backups por (dias)</label>
+                                        <label for="backupRetencao" class="form-label">Manter backups por (dias)</label>
                                         <input type="number" min="1" max="365" id="backupRetencao" class="form-control">
                                     </div>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Senha do arquivo de backup (.zip)</label>
+                                    <label for="backupSenhaZip" class="form-label">Senha do arquivo de backup (.zip)</label>
                                     <input type="password" id="backupSenhaZip" class="form-control" autocomplete="new-password" placeholder="Deixe em branco para manter a atual">
                                     <div class="form-text" id="backupSenhaZipInfo"></div>
                                 </div>
@@ -1390,7 +1468,7 @@
                         <h5 class="mb-4" style="color: var(--verde-escuro); font-weight: 700;"><i class="bi bi-clipboard-check me-2"></i>Log de Auditoria</h5>
                         <div class="row g-2 mb-3">
                             <div class="col-md-3">
-                                <label class="form-label">Módulo</label>
+                                <label for="auditModulo" class="form-label">Módulo</label>
                                 <select id="auditModulo" class="form-select" onchange="carregarLogAuditoria(1)">
                                     <option value="">Todos</option>
                                     <option value="pacientes">Pacientes</option>
@@ -1400,27 +1478,29 @@
                                     <option value="usuarios">Usuários</option>
                                     <option value="configuracoes">Configurações</option>
                                     <option value="pacotes">Pacotes</option>
+                                    <option value="prontuario">Prontuário (acessos)</option>
                                 </select>
                             </div>
                             <div class="col-md-2">
-                                <label class="form-label">Ação</label>
+                                <label for="auditAcao" class="form-label">Ação</label>
                                 <select id="auditAcao" class="form-select" onchange="carregarLogAuditoria(1)">
                                     <option value="">Todas</option>
                                     <option value="criar">Criar</option>
                                     <option value="editar">Editar</option>
                                     <option value="excluir">Excluir</option>
+                                    <option value="visualizar">Visualizar</option>
                                 </select>
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label">Buscar</label>
-                                <input type="text" id="auditBusca" class="form-control" placeholder="Nome do registro ou usuário..." oninput="carregarLogAuditoria(1)">
+                                <label for="auditBusca" class="form-label">Buscar</label>
+                                <input type="text" id="auditBusca" aria-label="Buscar no log de auditoria" class="form-control" placeholder="Nome do registro ou usuário..." oninput="carregarLogAuditoria(1)">
                             </div>
                             <div class="col-md-2">
-                                <label class="form-label">De</label>
+                                <label for="auditDataInicio" class="form-label">De</label>
                                 <input type="date" id="auditDataInicio" class="form-control" onchange="carregarLogAuditoria(1)">
                             </div>
                             <div class="col-md-2">
-                                <label class="form-label">Até</label>
+                                <label for="auditDataFim" class="form-label">Até</label>
                                 <input type="date" id="auditDataFim" class="form-control" onchange="carregarLogAuditoria(1)">
                             </div>
                         </div>
@@ -1498,15 +1578,15 @@
                             <div class="modal-body">
                                 <input type="hidden" id="editUsuId">
                                 <div class="mb-3">
-                                    <label class="form-label">Nome Completo</label>
+                                    <label for="editUsuNome" class="form-label">Nome Completo</label>
                                     <input type="text" id="editUsuNome" class="form-control">
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Email</label>
+                                    <label for="editUsuEmail" class="form-label">Email</label>
                                     <input type="email" id="editUsuEmail" class="form-control">
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Tipo</label>
+                                    <label for="editUsuTipo" class="form-label">Tipo</label>
                                     <select id="editUsuTipo" class="form-select">
                                         <option value="secretaria">Secretaria</option>
                                         <option value="terapeuta">Terapeuta</option>
@@ -1515,11 +1595,11 @@
                                     </select>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Foto de Perfil (URL opcional)</label>
+                                    <label for="editUsuFotoPerfil" class="form-label">Foto de Perfil (URL opcional)</label>
                                     <input type="text" id="editUsuFotoPerfil" class="form-control" placeholder="URL da foto de perfil">
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Upload de Foto de Perfil (opcional)</label>
+                                    <label for="editUsuFotoPerfilFile" class="form-label">Upload de Foto de Perfil (opcional)</label>
                                     <input type="file" id="editUsuFotoPerfilFile" class="form-control" accept="image/*">
                                 </div>
                                 <div id="editCamposPsicologa" class="d-none border rounded p-3 mb-3" style="background: var(--verde-pale);">
@@ -1534,7 +1614,7 @@
                                     <input type="text" id="editUsuTipoPsicoterapia" class="form-control mt-2" placeholder="Tipo de psicoterapia">
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Nova Senha (deixe vazio para manter)</label>
+                                    <label for="editUsuSenha" class="form-label">Nova Senha (deixe vazio para manter)</label>
                                     <input type="password" id="editUsuSenha" class="form-control">
                                 </div>
                                 <div class="form-check">
@@ -1576,7 +1656,7 @@
                                 </li>
                             </ul>
                             <hr class="my-4">
-                            <h5 class="mb-3" style="color: #5B8A9A;"><i class="bi bi-database me-2"></i>API Backend</h5>
+                            <h5 class="mb-3" style="color: #4A707D;"><i class="bi bi-database me-2"></i>API Backend</h5>
                             <p class="text-muted" style="font-size: 0.85rem;">
                                 Este sistema utiliza uma API PHP para persistência de dados em banco MySQL.
                                 Os endpoints disponíveis são:
@@ -1590,7 +1670,7 @@
                             </ul>
                         </div>
                         <div class="col-lg-6">
-                            <h4 class="mb-4" style="color: var(--ouro); font-weight: 700;"><i class="bi bi-palette me-2"></i>Aparência</h4>
+                            <h4 class="mb-4" style="color: var(--ouro-texto); font-weight: 700;"><i class="bi bi-palette me-2"></i>Aparência</h4>
                             <p class="mb-3">Personalize a aparência do sistema:</p>
                             <div class="caixa-guanais p-3 mb-3" style="background: var(--branco);">
                                 <div class="d-flex align-items-center justify-content-between">
@@ -1631,7 +1711,7 @@
                             <form id="pacienteForm">
                                 <input type="hidden" id="pacId">
                                 <div class="mb-3">
-                                    <label class="form-label">Psicóloga Responsável</label>
+                                    <label for="pacPsicologa" class="form-label">Psicóloga Responsável</label>
                                     <select id="pacPsicologa" class="form-select">
                                         <option value="">Selecione</option>
                                     </select>
@@ -1647,33 +1727,33 @@
                                     </div>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Nome completo *</label>
+                                    <label for="pacNome" class="form-label">Nome completo *</label>
                                     <input type="text" id="pacNome" class="form-control" placeholder="Digite o nome completo" required>
                                 </div>
                                 <div class="row g-2 mb-3">
                                     <div class="col-5">
-                                        <label class="form-label">CPF</label>
+                                        <label for="pacCpf" class="form-label">CPF</label>
                                         <input type="text" id="pacCpf" class="form-control" placeholder="000.000.000-00">
                                     </div>
                                     <div class="col-7">
-                                        <label class="form-label">Data de Nascimento *</label>
+                                        <label for="pacNasc" class="form-label">Data de Nascimento *</label>
                                         <input type="date" id="pacNasc" class="form-control" required>
                                     </div>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Telefone *</label>
+                                    <label for="pacTel" class="form-label">Telefone *</label>
                                     <input type="text" id="pacTel" class="form-control" placeholder="(00) 00000-0000" required>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Email</label>
+                                    <label for="pacEmail" class="form-label">Email</label>
                                     <input type="email" id="pacEmail" class="form-control" placeholder="email@exemplo.com">
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Endereço</label>
+                                    <label for="pacEnd" class="form-label">Endereço</label>
                                     <input type="text" id="pacEnd" class="form-control" placeholder="Rua, número, bairro">
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Status do paciente</label>
+                                    <label for="pacStatus" class="form-label">Status do paciente</label>
                                     <select id="pacStatus" class="form-select">
                                         <option>Ativo</option>
                                         <option>Em pausa</option>
@@ -1683,11 +1763,21 @@
                                     </select>
                                 </div>
 
+                                <!-- Consentimento LGPD -->
+                                <div class="mb-3 p-3 rounded-3" style="background: rgba(79,109,96,0.06); border: 1px solid rgba(79,109,96,0.2);">
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" id="pacLgpd">
+                                        <label class="form-check-label fw-semibold" for="pacLgpd">Paciente (ou responsável) aceitou o termo de consentimento LGPD</label>
+                                    </div>
+                                    <small class="text-muted d-block" id="pacLgpdInfo"></small>
+                                    <a href="#" class="small" onclick="abrirTermoLgpd(); return false;"><i class="ph ph-file-text me-1"></i>Ler / imprimir o termo</a>
+                                </div>
+
                                 <!-- Pacote (opcional, apenas no cadastro) -->
                                 <div id="pacPacoteSec" class="mt-4 p-3" style="background: rgba(91,138,154,0.08); border-radius: var(--radius-sm); border: 1px dashed #5B8A9A;">
                                     <div class="form-check form-switch mb-0">
                                         <input class="form-check-input" type="checkbox" id="pacComPacote" onchange="document.getElementById('pacPacoteCampos').classList.toggle('d-none', !this.checked)">
-                                        <label class="form-check-label fw-semibold" for="pacComPacote" style="color:#5B8A9A;"><i class="ph ph-package me-1"></i>Já cadastrar um pacote</label>
+                                        <label class="form-check-label fw-semibold" for="pacComPacote" style="color:#4A707D;"><i class="ph ph-package me-1"></i>Já cadastrar um pacote</label>
                                     </div>
                                     <div id="pacPacoteCampos" class="d-none mt-3"></div>
                                 </div>
@@ -1701,18 +1791,18 @@
                                 
                                 <!-- Emergência (maiores de 18) -->
                                 <div id="emergSec" class="mt-4 p-3" style="background: rgba(192,138,92,0.08); border-radius: var(--radius-sm); border: 1px dashed var(--ouro);">
-                                    <h6 class="mb-3" style="color: var(--ouro);"><i class="ph ph-activity me-2"></i>Contato de Emergência</h6>
+                                    <h6 class="mb-3" style="color: var(--ouro-texto);"><i class="ph ph-activity me-2"></i>Contato de Emergência</h6>
                                     <div class="mb-3">
-                                        <label class="form-label">Nome do contato</label>
+                                        <label for="emergNome" class="form-label">Nome do contato</label>
                                         <input type="text" id="emergNome" class="form-control" placeholder="Nome completo">
                                     </div>
                                     <div class="row g-2 mb-3">
                                         <div class="col-6">
-                                            <label class="form-label">Telefone</label>
+                                            <label for="emergTel" class="form-label">Telefone</label>
                                             <input type="text" id="emergTel" class="form-control" placeholder="(00) 00000-0000">
                                         </div>
                                         <div class="col-6">
-                                            <label class="form-label">Parentesco</label>
+                                            <label for="emergParentesco" class="form-label">Parentesco</label>
                                             <select id="emergParentesco" class="form-select">
                                                 <option value="">Selecione</option>
                                                 <option>Cônjuge</option>
@@ -1725,7 +1815,7 @@
                                         </div>
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label">Informações Adicionais</label>
+                                        <label for="emergInfoAdicionais" class="form-label">Informações Adicionais</label>
                                         <textarea id="emergInfoAdicionais" class="form-control" rows="2" placeholder="Observações importantes (alergias, condições médicas, etc.)"></textarea>
                                     </div>
                                 </div>
@@ -1759,7 +1849,7 @@
                 <input type="hidden" id="statusSessaoId">
                 <p class="mb-3 text-muted small" id="statusSessaoInfo"></p>
                 <div class="mb-3">
-                    <label class="form-label">Novo status</label>
+                    <label for="statusSessaoValor" class="form-label">Novo status</label>
                     <select id="statusSessaoValor" class="form-select" onchange="toggleCamposStatusSessao()">
                         <option>Agendado</option>
                         <option>Confirmado</option>
@@ -1772,24 +1862,81 @@
                 <div class="mb-3 d-none" id="statusSessaoNovaDataBox">
                     <div class="row g-2">
                         <div class="col-7">
-                            <label class="form-label">Nova data da sessão *</label>
+                            <label for="statusSessaoNovaData" class="form-label">Nova data da sessão *</label>
                             <input type="date" id="statusSessaoNovaData" class="form-control">
                         </div>
                         <div class="col-5">
-                            <label class="form-label">Novo horário</label>
+                            <label for="statusSessaoNovaHora" class="form-label">Novo horário</label>
                             <input type="time" id="statusSessaoNovaHora" class="form-control" step="300">
                         </div>
                     </div>
                     <div class="form-text">Uma nova sessão "Agendado" será criada nesta data.</div>
                 </div>
                 <div class="mb-1 d-none" id="statusSessaoMotivoBox">
-                    <label class="form-label">Motivo</label>
+                    <label for="statusSessaoMotivo" class="form-label">Motivo</label>
                     <input type="text" id="statusSessaoMotivo" class="form-control" placeholder="Opcional">
                 </div>
             </div>
             <div class="modal-footer border-0">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
                 <button type="button" class="btn btn-verde" onclick="salvarStatusSessao()"><i class="ph ph-check me-2"></i>Salvar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Registrar pagamento do pacote -->
+<div class="modal fade" id="modalPagamentoPacote" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold" style="color: var(--verde-escuro);"><i class="ph ph-hand-coins me-2"></i>Registrar pagamento</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3" id="pagPacoteInfo"></p>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label for="pagValor" class="form-label">Valor recebido (R$)</label>
+                        <input type="number" min="0.01" step="0.01" id="pagValor" class="form-control">
+                    </div>
+                    <div class="col-6">
+                        <label for="pagData" class="form-label">Data</label>
+                        <input type="date" id="pagData" class="form-control">
+                    </div>
+                    <div class="col-6">
+                        <label for="pagForma" class="form-label">Forma</label>
+                        <select id="pagForma" class="form-select">
+                            <option>Pix</option><option>Dinheiro</option><option>Cartão Crédito</option><option>Cartão Débito</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label for="pagUnidade" class="form-label">Unidade</label>
+                        <select id="pagUnidade" class="form-select"><option>ESPAÇO GUANAIS</option><option>ANIMO</option></select>
+                    </div>
+                </div>
+                <div class="form-text mt-2">O valor é lançado como receita no Financeiro, ligado a este pacote.</div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-verde" onclick="salvarPagamentoPacote()"><i class="ph ph-check me-2"></i>Registrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Termo de consentimento LGPD -->
+<div class="modal fade" id="modalTermoLgpd" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold" style="color: var(--verde-escuro);"><i class="ph ph-shield-check me-2"></i>Termo de consentimento (LGPD) <small class="text-muted fw-normal" id="termoLgpdVersao"></small></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body"><div id="termoLgpdTexto" style="white-space: pre-wrap; font-size: .92rem;"></div></div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary" onclick="imprimirTermoLgpd()"><i class="ph ph-printer me-2"></i>Imprimir para assinatura</button>
+                <button type="button" class="btn btn-verde" data-bs-dismiss="modal">Fechar</button>
             </div>
         </div>
     </div>
@@ -1805,16 +1952,16 @@
             <div class="modal-body">
                 <p class="small text-muted">Sua senha é a padrão da instalação ou é muito fraca. Para proteger os dados dos pacientes, defina uma nova senha para continuar.</p>
                 <div class="mb-3">
-                    <label class="form-label">Senha atual</label>
+                    <label for="trocaSenhaAtual" class="form-label">Senha atual</label>
                     <input type="password" id="trocaSenhaAtual" class="form-control" autocomplete="current-password">
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">Nova senha</label>
+                    <label for="trocaSenhaNova" class="form-label">Nova senha</label>
                     <input type="password" id="trocaSenhaNova" class="form-control" autocomplete="new-password">
                     <div class="form-text">Mínimo de 8 caracteres. Evite datas, nomes e sequências.</div>
                 </div>
                 <div class="mb-1">
-                    <label class="form-label">Confirmar nova senha</label>
+                    <label for="trocaSenhaConfirma" class="form-label">Confirmar nova senha</label>
                     <input type="password" id="trocaSenhaConfirma" class="form-control" autocomplete="new-password" onkeydown="if(event.key==='Enter') salvarTrocaSenha()">
                 </div>
             </div>
@@ -1857,9 +2004,9 @@
             </div>
             <div class="modal-body p-4">
                 <div class="mb-4 p-3 bg-light rounded-3">
-                    <label class="form-label fw-bold">Novo Anexo (PDF, Imagens)</label>
+                    <label for="inputArquivoPaciente" class="form-label fw-bold">Novo Anexo (PDF, Imagens)</label>
                     <div class="input-group">
-                        <input type="file" id="inputArquivoPaciente" class="form-control" accept=".pdf,image/*">
+                        <input type="file" id="inputArquivoPaciente" aria-label="Arquivo para anexar" class="form-control" accept=".pdf,image/*">
                         <button class="btn btn-primary" type="button" onclick="uploadArquivoPaciente()">
                             <i class="bi bi-upload me-2"></i>Enviar
                         </button>
@@ -1895,7 +2042,7 @@
     <div class="command-palette-box">
         <div class="command-palette-input-wrap">
             <i class="ph ph-magnifying-glass"></i>
-            <input type="text" id="commandPaletteInput" placeholder="Buscar uma ação ou paciente..." autocomplete="off">
+            <input type="text" id="commandPaletteInput" aria-label="Buscar uma ação ou paciente" placeholder="Buscar uma ação ou paciente..." autocomplete="off">
             <kbd>Esc</kbd>
         </div>
         <div id="commandPaletteResults" class="command-palette-results"></div>
@@ -1908,15 +2055,15 @@
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/locales-all.global.min.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
-<script src="js/core.js?v=13"></script>
-    <script src="js/dashboard.js?v=13"></script>
-    <script src="js/pacientes.js?v=13"></script>
-    <script src="js/agenda.js?v=13"></script>
-    <script src="js/financeiro.js?v=13"></script>
-    <script src="js/atendimentos.js?v=13"></script>
-    <script src="js/importar-exportar.js?v=13"></script>
-    <script src="js/relatorios.js?v=13"></script>
-    <script src="js/backup.js?v=13"></script>
-    <script src="js/app.js?v=13"></script>
+<script src="js/core.js?v=18"></script>
+    <script src="js/dashboard.js?v=18"></script>
+    <script src="js/pacientes.js?v=18"></script>
+    <script src="js/agenda.js?v=18"></script>
+    <script src="js/financeiro.js?v=18"></script>
+    <script src="js/atendimentos.js?v=18"></script>
+    <script src="js/importar-exportar.js?v=18"></script>
+    <script src="js/relatorios.js?v=18"></script>
+    <script src="js/backup.js?v=18"></script>
+    <script src="js/app.js?v=18"></script>
 </body>
 </html>

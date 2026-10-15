@@ -401,8 +401,8 @@ async function carregarArquivosPaciente(pacienteId) {
                     <td>${formataDataBR(arq.criado_em.split(' ')[0])}</td>
                     <td>${(arq.tamanho / 1024).toFixed(1)} KB</td>
                     <td class="text-center">
-                        <a href="${API_BASE_URL}arquivos.php?download=${arq.id}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary me-1"><i class="ph ph-eye"></i></a>
-                        <button class="btn btn-sm btn-outline-danger" onclick="excluirArquivoPaciente(${arq.id}, '${pacienteId}')"><i class="ph ph-trash"></i></button>
+                        <a href="${API_BASE_URL}arquivos.php?download=${arq.id}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary me-1" title="Abrir arquivo"><i class="ph ph-eye"></i></a>
+                        <button class="btn btn-sm btn-outline-danger" onclick="excluirArquivoPaciente(${arq.id}, '${pacienteId}')" title="Excluir arquivo"><i class="ph ph-trash"></i></button>
                     </td>
                 </tr>
             `).join('');
@@ -515,6 +515,14 @@ async function apiRequest(endpoint, method = 'GET', data = null, silent = false)
         const response = await fetch(url, options);
         const result = await response.json();
         
+        // Sessão expirou no servidor enquanto a tela estava aberta
+        if (response.status === 401 && usuarioLogado && !endpoint.startsWith('auth.php')) {
+            encerrarSessao(result.error === 'Sessão expirada por inatividade'
+                ? 'Sua sessão expirou por inatividade. Entre novamente.'
+                : 'Sua sessão terminou. Entre novamente.');
+            throw new Error(result.error || 'Sessão encerrada');
+        }
+
         if (!response.ok) {
             const erro = new Error(result.error || 'Erro na requisição');
             erro.status = response.status;
@@ -731,6 +739,38 @@ function aplicarPermissoesUI() {
     }
 }
 
+// ---------- Sessão: expiração por inatividade ----------
+const INATIVIDADE_MIN = 30; // igual ao SESSAO_INATIVIDADE_MIN do servidor
+let ultimaAtividade = Date.now();
+let encerrandoSessao = false;
+
+['click', 'keydown', 'mousemove', 'scroll', 'touchstart'].forEach(evt =>
+    document.addEventListener(evt, () => { ultimaAtividade = Date.now(); }, { passive: true }));
+
+// Sai do sistema e volta ao login com uma mensagem (dados da tela são descartados)
+async function encerrarSessao(motivo) {
+    if (encerrandoSessao) return;
+    encerrandoSessao = true;
+    try { await fetch(API_BASE_URL + 'auth.php', { method: 'DELETE', credentials: 'same-origin' }); } catch (e) { /* offline */ }
+    sessionStorage.clear();
+    try { localStorage.setItem('guanais_motivo_saida', motivo); } catch (e) { /* sem storage */ }
+    location.reload();
+}
+
+// Verificação local (não consulta o servidor, então não mantém a sessão viva sozinha)
+setInterval(() => {
+    if (usuarioLogado && Date.now() - ultimaAtividade > INATIVIDADE_MIN * 60 * 1000) {
+        encerrarSessao(`Sessão encerrada após ${INATIVIDADE_MIN} minutos sem uso. Entre novamente.`);
+    }
+}, 60 * 1000);
+
+// Mostra na tela de login por que a sessão anterior terminou
+document.addEventListener('DOMContentLoaded', () => {
+    let motivo = null;
+    try { motivo = localStorage.getItem('guanais_motivo_saida'); localStorage.removeItem('guanais_motivo_saida'); } catch (e) { /* sem storage */ }
+    if (motivo) setTimeout(() => mostrarToast(motivo, 'warning'), 300);
+});
+
 async function logout() {
     try {
         await apiRequest('auth.php', 'DELETE');
@@ -757,7 +797,7 @@ function selectModule(moduleId) {
 // ====================== PACIENTES ======================
 async function carregarPacientes() {
     try {
-        const result = await apiRequest('pacientes.php');
+        const [result] = await Promise.all([apiRequest('pacientes.php'), obterTermoLgpd()]);
         if (result.success) {
             dados.pacientes = result.data || [];
         }
@@ -823,6 +863,65 @@ async function salvarAtendimento(atendimento) {
     }
 }
 
+// ---------- Acessibilidade aplicada a todo conteúdo (inclusive o gerado depois) ----------
+// - botões só com ícone recebem aria-label a partir do title
+// - elementos clicáveis que não são botões (cards, alertas, linhas) ficam acessíveis pelo teclado
+const SELETOR_CLICAVEL = '.dash-card-clicavel, .agenda-alerta-item, .timeline-item, .dash-preview-item, .list-group-item-custom, tr[onclick]';
+
+function melhorarAcessibilidade(raiz) {
+    if (!raiz || !raiz.querySelectorAll) return;
+    raiz.querySelectorAll('button:not([aria-label]), a.btn:not([aria-label])').forEach(b => {
+        if (!b.textContent.trim() && b.title) b.setAttribute('aria-label', b.title);
+    });
+    raiz.querySelectorAll(SELETOR_CLICAVEL).forEach(el => {
+        if (el.hasAttribute('tabindex')) return;
+        el.setAttribute('tabindex', '0');
+        if (el.tagName !== 'TR') el.setAttribute('role', 'button');
+    });
+}
+
+// Enter/Espaço acionam os elementos clicáveis como se fossem botões
+document.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.(SELETOR_CLICAVEL)) {
+        e.preventDefault();
+        e.target.click();
+    }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    // Modais declarados dentro de uma aba ficavam presos à área animada dela: o cabeçalho
+    // fixo passava por cima do título e a posição saía errada. Na raiz do <body> eles
+    // ficam acima de tudo, como o Bootstrap espera.
+    document.querySelectorAll('.tab-pane .modal').forEach(m => document.body.appendChild(m));
+
+    melhorarAcessibilidade(document.body);
+    new MutationObserver(mudancas => {
+        for (const m of mudancas) m.addedNodes.forEach(n => { if (n.nodeType === 1) melhorarAcessibilidade(n.parentElement || n); });
+    }).observe(document.body, { childList: true, subtree: true });
+});
+
+// ---------- Texto vindo do servidor ----------
+// O servidor guarda o texto com &, <, > e aspas codificados (&amp; etc.), o que deixa seguro
+// montar HTML com ele. Para campos de formulário, planilhas, CSV e mensagens use o texto plano.
+const _decodificador = document.createElement('textarea');
+function textoPlano(valor) {
+    if (valor === null || valor === undefined) return '';
+    const s = String(valor);
+    if (!s.includes('&')) return s;
+    _decodificador.innerHTML = s;
+    return _decodificador.value;
+}
+
+// Aplica textoPlano em todos os textos de uma lista de objetos (exportações)
+function planificarLinhas(linhas) {
+    return (linhas || []).map(l => Object.fromEntries(Object.entries(l).map(([k, v]) => [k, typeof v === 'string' ? textoPlano(v) : v])));
+}
+
+// Escapa texto digitado/plano para inserir em HTML
+function escaparHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 // ---------- Data/hora locais ----------
 // toISOString() usa UTC: depois das 21h no Brasil já "vira" o dia seguinte
 function hojeISO() {
@@ -842,7 +941,7 @@ function dataHoraSessao(a) {
 // Mostra as sessões em conflito e pergunta se deve agendar mesmo assim
 function confirmarConflitoHorario(conflitos) {
     const lista = (conflitos || []).map(c =>
-        `• ${c.paciente_nome} — ${c.data_atendimento} às ${c.hora_atendimento} (${c.motivo})`
+        `• ${textoPlano(c.paciente_nome)} — ${c.data_atendimento} às ${c.hora_atendimento} (${c.motivo})`
     ).join('\n');
     return confirm(`Conflito de horário com:\n\n${lista}\n\nAgendar mesmo assim?`);
 }
@@ -1086,18 +1185,18 @@ async function editarUsuario(id) {
         if (result.success && result.data) {
             const usuario = result.data;
             document.getElementById('editUsuId').value = usuario.id;
-            document.getElementById('editUsuNome').value = usuario.nome || '';
-            document.getElementById('editUsuEmail').value = usuario.email || '';
+            document.getElementById('editUsuNome').value = textoPlano(usuario.nome);
+            document.getElementById('editUsuEmail').value = textoPlano(usuario.email);
             document.getElementById('editUsuTipo').value = usuario.tipo || 'secretaria';
-            document.getElementById('editUsuAbordagem').value = usuario.abordagem || '';
-            document.getElementById('editUsuTemas').value = usuario.temas || '';
-            document.getElementById('editUsuFormacaoAcademica').value = usuario.formacao_academica || '';
-            document.getElementById('editUsuIdiomas').value = usuario.idiomas || '';
+            document.getElementById('editUsuAbordagem').value = textoPlano(usuario.abordagem);
+            document.getElementById('editUsuTemas').value = textoPlano(usuario.temas);
+            document.getElementById('editUsuFormacaoAcademica').value = textoPlano(usuario.formacao_academica);
+            document.getElementById('editUsuIdiomas').value = textoPlano(usuario.idiomas);
             document.getElementById('editUsuIdade').value = usuario.idade || '';
             document.getElementById('editUsuFotoPerfil').value = usuario.foto_perfil || '';
             const editFileInput = document.getElementById('editUsuFotoPerfilFile');
             if (editFileInput) editFileInput.value = '';
-            document.getElementById('editUsuTipoPsicoterapia').value = usuario.tipo_psicoterapia || '';
+            document.getElementById('editUsuTipoPsicoterapia').value = textoPlano(usuario.tipo_psicoterapia);
             document.getElementById('editUsuAtivo').checked = usuario.ativo == 1;
             document.getElementById('editUsuSenha').value = '';
             toggleCamposPsicologaEdicao();
@@ -1353,9 +1452,13 @@ function formataDataISO(br) {
 
 function calcularIdade(dataNasc) {
     if (!dataNasc) return 0;
-    let hoje = new Date(), nasc = new Date(dataNasc);
-    let idade = hoje.getFullYear() - nasc.getFullYear();
-    if (hoje.getMonth() < nasc.getMonth() || (hoje.getMonth() === nasc.getMonth() && hoje.getDate() < nasc.getDate())) idade--;
+    // Aceita dd/mm/aaaa (como vem da API) ou aaaa-mm-dd (campo de data). new Date('15/01/2001')
+    // lia mês/dia: dava NaN para dias acima de 12 e idade errada nos demais.
+    const [a, m, d] = formataDataISO(String(dataNasc)).split('-').map(Number);
+    if (!a || !m || !d) return 0;
+    const hoje = new Date();
+    let idade = hoje.getFullYear() - a;
+    if (hoje.getMonth() + 1 < m || (hoje.getMonth() + 1 === m && hoje.getDate() < d)) idade--;
     return idade;
 }
 
@@ -1424,9 +1527,9 @@ function atualizarHeaderUsuario() {
     const avatarEl = document.getElementById('loggedUserAvatar');
     const welcomeEl = document.getElementById('userNameDisplay');
 
-    if (nameEl) nameEl.textContent = nome;
+    if (nameEl) nameEl.textContent = textoPlano(nome);
     if (roleEl) roleEl.textContent = (tipo.charAt(0).toUpperCase() + tipo.slice(1));
-    if (welcomeEl) welcomeEl.textContent = nome.split(' ')[0];
+    if (welcomeEl) welcomeEl.textContent = textoPlano(nome.split(' ')[0]);
     if (avatarEl) {
         avatarEl.src = foto || `https://ui-avatars.com/api/?name=${encodeURIComponent(nome)}&background=638677&color=fff`;
         avatarEl.onerror = () => {
@@ -1462,15 +1565,15 @@ function aplicarNomeSistema(nome) {
     
     // Atualizar no Login
     const loginTitle = document.getElementById('loginSystemName');
-    if (loginTitle) loginTitle.textContent = nome;
+    if (loginTitle) loginTitle.textContent = textoPlano(nome);
     
     // Atualizar na Seleção de Módulos
     const selectionTitle = document.getElementById('selectionSystemName');
-    if (selectionTitle) selectionTitle.textContent = nome;
+    if (selectionTitle) selectionTitle.textContent = textoPlano(nome);
     
     // Atualizar no Cabeçalho
     const headerTitle = document.getElementById('headerSystemName');
-    if (headerTitle) headerTitle.textContent = nome;
+    if (headerTitle) headerTitle.textContent = textoPlano(nome);
     
     // Atualizar no input das configurações
     const configInput = document.getElementById('configNomeSistema');

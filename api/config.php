@@ -21,6 +21,12 @@ if (is_file(__DIR__ . '/config.local.php')) {
 defined('APP_TIMEZONE') || define('APP_TIMEZONE', 'America/Sao_Paulo');
 date_default_timezone_set(APP_TIMEZONE);
 
+// Testes automáticos (tests/run_tests.php): o servidor embutido de teste aponta para um banco
+// descartável. Só vale no servidor embutido do PHP e para nomes "espaco_guanais_teste_*".
+$bancoTeste = PHP_SAPI === 'cli-server' ? getenv('GUANAIS_TEST_DB') : false;
+if ($bancoTeste && preg_match('/^espaco_guanais_teste_[a-z0-9]+$/', $bancoTeste)) {
+    defined('DB_NAME') || define('DB_NAME', $bancoTeste);
+}
 defined('DB_HOST') || define('DB_HOST', 'localhost');
 defined('DB_NAME') || define('DB_NAME', 'espaco_guanais');
 defined('DB_USER') || define('DB_USER', 'root');
@@ -149,7 +155,10 @@ function sanitize($data) {
     if (is_array($data)) {
         return array_map('sanitize', $data);
     }
-    return htmlspecialchars(strip_tags(trim($data)), ENT_QUOTES, 'UTF-8');
+    // O texto é guardado com &, <, > e aspas codificados (protege as telas, que montam HTML).
+    // double_encode=false: reeditar um registro não transforma "&amp;" em "&amp;amp;".
+    // A tela decodifica (textoPlano) ao preencher campos de formulário, exportar e enviar mensagens.
+    return htmlspecialchars(strip_tags(trim((string)$data)), ENT_QUOTES, 'UTF-8', false);
 }
 
 function formatDateToISO($date) {
@@ -179,31 +188,48 @@ function generateId($prefix = '') {
     return $prefix . uniqid() . bin2hex(random_bytes(2));
 }
 
+// Sessão expira após este tempo sem uso (computador de recepção esquecido aberto)
+defined('SESSAO_INATIVIDADE_MIN') || define('SESSAO_INATIVIDADE_MIN', 30);
+
 function startSession() {
     if (session_status() === PHP_SESSION_NONE) {
         $installationFile = __DIR__ . '/.installation-id';
         if (is_file($installationFile)) {
             session_name('GUANAIS' . substr(hash('sha256', file_get_contents($installationFile)), 0, 24));
         }
+        // Cookie inacessível ao JavaScript, não enviado por outros sites e só por HTTPS quando houver
+        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['SERVER_PORT'] ?? '') == 443);
+        session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
+        ini_set('session.use_strict_mode', '1');
         session_start();
     }
 }
 
 function isAuthenticated() {
     startSession();
-    return isset($_SESSION['user_id']) && $_SESSION['user_id'] > 0;
+    if (!isset($_SESSION['user_id']) || $_SESSION['user_id'] <= 0) {
+        return false;
+    }
+    // Expiração por inatividade
+    $ultimo = $_SESSION['ultimo_acesso'] ?? time();
+    if (time() - $ultimo > SESSAO_INATIVIDADE_MIN * 60) {
+        $_SESSION = [];
+        session_destroy();
+        $GLOBALS['SESSAO_EXPIRADA'] = true;
+        return false;
+    }
+    $_SESSION['ultimo_acesso'] = time();
+    return true;
 }
 
 function requireAuth() {
     if (!isAuthenticated()) {
-        errorResponse('Usuário não autenticado', 401);
+        errorResponse(!empty($GLOBALS['SESSAO_EXPIRADA']) ? 'Sessão expirada por inatividade' : 'Usuário não autenticado', 401);
     }
 }
 
 function hasPermission($modulo, $acao) {
-    startSession();
-
-    if (!isset($_SESSION['user_id']) || $_SESSION['user_id'] <= 0) {
+    if (!isAuthenticated()) {
         return false;
     }
 
@@ -221,7 +247,7 @@ function hasPermission($modulo, $acao) {
 }
 
 function requirePermission($modulo, $acao) {
-    startSession();
+    requireAuth();
     if (!empty($_SESSION['trocar_senha'])) {
         errorResponse('Troque sua senha para continuar usando o sistema', 403);
     }
@@ -236,7 +262,7 @@ function ensureLogAuditoriaTable($db) {
         usuario_id INT NOT NULL,
         usuario_nome VARCHAR(120) NOT NULL,
         modulo VARCHAR(30) NOT NULL,
-        acao ENUM('criar','editar','excluir') NOT NULL,
+        acao ENUM('criar','editar','excluir','visualizar') NOT NULL,
         registro_id VARCHAR(50) NULL,
         registro_descricao VARCHAR(255) NULL,
         criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -277,6 +303,38 @@ function ensureSchemaPacotesStatus($db) {
             criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (paciente_id) REFERENCES pacientes(id) ON UPDATE CASCADE ON DELETE CASCADE,
             INDEX idx_pacientes_arquivos_paciente (paciente_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+        // Pagamentos (financeiro) vinculados ao pacote: base de "pago / parcial / pendente"
+        $stmt = $db->query("SHOW COLUMNS FROM financeiro LIKE 'pacote_id'");
+        if ($stmt->rowCount() == 0) {
+            $db->exec("ALTER TABLE financeiro ADD COLUMN pacote_id VARCHAR(20) NULL AFTER paciente_id, ADD INDEX idx_financeiro_pacote (pacote_id)");
+        }
+
+        // Termo de consentimento LGPD
+        $stmt = $db->query("SHOW COLUMNS FROM pacientes LIKE 'lgpd_aceite_em'");
+        if ($stmt->rowCount() == 0) {
+            $db->exec("ALTER TABLE pacientes ADD COLUMN lgpd_aceite_em DATETIME NULL AFTER status, ADD COLUMN lgpd_versao VARCHAR(20) NULL AFTER lgpd_aceite_em");
+        }
+
+        // Auditoria passa a registrar visualização de prontuário
+        $stmt = $db->query("SHOW TABLES LIKE 'log_auditoria'");
+        if ($stmt->rowCount() > 0) {
+            $col = $db->query("SHOW COLUMNS FROM log_auditoria LIKE 'acao'")->fetch();
+            if ($col && strpos($col['Type'], "'visualizar'") === false) {
+                $db->exec("ALTER TABLE log_auditoria MODIFY COLUMN acao ENUM('criar','editar','excluir','visualizar') NOT NULL");
+            }
+        }
+
+        // Tentativas de login (bloqueio contra força bruta)
+        $db->exec("CREATE TABLE IF NOT EXISTS login_tentativas (
+            id INT PRIMARY KEY AUTO_INCREMENT,
+            usuario VARCHAR(50) NOT NULL,
+            ip VARCHAR(45) NOT NULL,
+            sucesso TINYINT(1) NOT NULL DEFAULT 0,
+            criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_login_usuario (usuario, criado_em),
+            INDEX idx_login_ip (ip, criado_em)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
         $stmt = $db->query("SHOW COLUMNS FROM atendimentos LIKE 'hora_atendimento'");
@@ -350,6 +408,41 @@ function calcularAcompanhamentoPacote($db, $pacote) {
         'sessoes_restantes' => max(0, $total - $consumidas),
         'progresso_percentual' => $total > 0 ? min(100, round($consumidas * 100 / $total)) : 0
     ];
+}
+
+// ---------- Termo de consentimento LGPD ----------
+function termoLgpdPadrao() {
+    return "TERMO DE CONSENTIMENTO PARA TRATAMENTO DE DADOS PESSOAIS (LGPD - Lei 13.709/2018)\n\n"
+        . "Eu, paciente (ou responsável legal), autorizo o Espaço Guanais a coletar, armazenar e tratar meus dados pessoais "
+        . "e dados pessoais sensíveis de saúde, exclusivamente para:\n"
+        . "1. Prestação dos serviços de psicoterapia e acompanhamento clínico;\n"
+        . "2. Registro em prontuário, conforme exigido pelo Conselho Federal de Psicologia;\n"
+        . "3. Agendamento, lembretes de sessão (inclusive por WhatsApp) e comunicação sobre o atendimento;\n"
+        . "4. Emissão de recibos e cumprimento de obrigações legais e fiscais.\n\n"
+        . "Os dados são acessados apenas por profissionais autorizados, protegidos por senha e registro de acesso, "
+        . "e não são compartilhados com terceiros sem meu consentimento, salvo obrigação legal. "
+        . "O prontuário é mantido pelo prazo mínimo exigido pelas normas profissionais.\n\n"
+        . "Posso, a qualquer momento, solicitar acesso, correção ou informações sobre o uso dos meus dados, "
+        . "e revogar este consentimento, ciente de que a revogação não afeta registros que a lei obriga a manter.";
+}
+
+function termoLgpdAtual($db) {
+    $cfg = ['termo_lgpd_texto' => null, 'termo_lgpd_versao' => null];
+    try {
+        foreach ($db->query("SELECT chave, valor FROM configuracoes WHERE chave IN ('termo_lgpd_texto','termo_lgpd_versao')")->fetchAll() as $c) {
+            $cfg[$c['chave']] = $c['valor'];
+        }
+    } catch (PDOException $e) { /* usa o padrão */ }
+    return [
+        'texto' => $cfg['termo_lgpd_texto'] ?: termoLgpdPadrao(),
+        'versao' => $cfg['termo_lgpd_versao'] ?: '1.0'
+    ];
+}
+
+// Psicóloga logada só enxerga os próprios pacientes: retorna o id para filtrar, ou null
+function psicologaLogadaId() {
+    startSession();
+    return (($_SESSION['tipo'] ?? '') === 'psicologa' && !empty($_SESSION['user_id'])) ? intval($_SESSION['user_id']) : null;
 }
 
 // ---------- Horário das sessões ----------
@@ -459,9 +552,10 @@ function gerarSessoesPacote($db, $pacienteId, $pacote, $opts) {
 }
 
 // Lança a receita de um pacote no financeiro (mesma regra 25% / 75% do financeiro.php).
+// Sem $valor, lança o valor total do pacote (pagamento à vista na criação).
 // Retorna o ID do lançamento, ou null se não houver valor ou o usuário não tiver permissão.
-function lancarReceitaPacote($db, $pacienteId, $pacote, $clinica) {
-    $valor = floatval($pacote['valor_total'] ?? 0);
+function lancarReceitaPacote($db, $pacienteId, $pacote, $clinica, $valor = null, $forma = null, $dataISO = null, $obs = null) {
+    $valor = floatval($valor ?? ($pacote['valor_total'] ?? 0));
     if ($valor <= 0 || !hasPermission('financeiro', 'criar')) return null;
 
     $stmt = $db->prepare("SELECT nome FROM pacientes WHERE id = ?");
@@ -469,21 +563,47 @@ function lancarReceitaPacote($db, $pacienteId, $pacote, $clinica) {
     $nome = $stmt->fetchColumn();
     if (!$nome) return null;
 
+    $formas = ['Pix', 'Dinheiro', 'Cartão Crédito', 'Cartão Débito'];
+    $forma = in_array($forma ?? ($pacote['forma_pagamento'] ?? ''), $formas, true) ? ($forma ?? $pacote['forma_pagamento']) : 'Pix';
     $clinica = in_array($clinica, ['ANIMO', 'ESPAÇO GUANAIS'], true) ? $clinica : 'ESPAÇO GUANAIS';
     $inicio = formatDateToISO($pacote['data_inicio']);
+    $data = $dataISO ? formatDateToISO($dataISO) : $inicio;
     $despesa = round($valor * 0.25, 2);
-    $id = 'fin_' . time() . '_' . substr(md5(uniqid()), 0, 6);
+    $id = 'fin_' . time() . '_' . bin2hex(random_bytes(3));
 
     $stmt = $db->prepare("INSERT INTO financeiro (
-        id, paciente_id, paciente_nome, clinica, tipo_pacote, data_inicio_pacote, data,
+        id, paciente_id, pacote_id, paciente_nome, clinica, tipo_pacote, data_inicio_pacote, data,
         valor, forma_pagamento, nf_emitida, observacoes, despesa_automatica, receita_disponivel
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)");
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)");
     $stmt->execute([
-        $id, $pacienteId, $nome, $clinica, $pacote['tipo_pacote'], $inicio, $inicio,
-        $valor, $pacote['forma_pagamento'] ?? 'Pix', 'Lançamento automático do pacote',
+        $id, $pacienteId, $pacote['id'] ?? null, $nome, $clinica, $pacote['tipo_pacote'], $inicio, $data,
+        $valor, $forma, $obs ?? 'Lançamento automático do pacote',
         $despesa, round($valor - $despesa, 2)
     ]);
     return $id;
+}
+
+// Situação de pagamento do pacote: soma dos lançamentos do financeiro ligados a ele
+function resumoPagamentoPacote($db, $pacote) {
+    $total = floatval($pacote['valor_total'] ?? 0);
+    $pago = 0.0;
+    if (!empty($pacote['id'])) {
+        try {
+            $stmt = $db->prepare("SELECT COALESCE(SUM(valor), 0) FROM financeiro WHERE pacote_id = ?");
+            $stmt->execute([$pacote['id']]);
+            $pago = floatval($stmt->fetchColumn());
+        } catch (PDOException $e) { /* coluna ainda não criada */ }
+    }
+    if ($total <= 0) $situacao = 'Sem valor';
+    elseif ($pago >= $total - 0.009) $situacao = 'Pago';
+    elseif ($pago > 0) $situacao = 'Parcial';
+    else $situacao = 'Pendente';
+
+    return [
+        'valor_pago' => round($pago, 2),
+        'saldo_pagamento' => round(max(0, $total - $pago), 2),
+        'status_pagamento' => $situacao
+    ];
 }
 
 // Registra um evento de auditoria. Nunca lança exceção nem interrompe a

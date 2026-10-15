@@ -36,10 +36,13 @@ function renderAgenda(dadosCustom = null) {
     let status = document.getElementById('filtroStatus')?.value || '';
     let unidade = document.getElementById('filtroUnidade')?.value || '';
     let dataFiltro = document.getElementById('filtroData')?.value || '';
-    
+    atualizarFiltroPsicologas();
+    let psicologa = document.getElementById('filtroPsicologa')?.value || '';
+
     let base = dadosCustom || dados.atendimentos;
-    
+
     let filtrados = base.filter(a => {
+        if (psicologa === 'sem' ? a.psicologa_id : (psicologa && String(a.psicologa_id) !== psicologa)) return false;
         let nomePaciente = (a.paciente_nome || '').toLowerCase();
         let tipoPacote = a.tipo_pacote || '';
         let statusAtend = a.status || '';
@@ -97,7 +100,7 @@ function renderAgenda(dadosCustom = null) {
 
         html += `<tr>
             <td>${idAtend}</td>
-            <td><div class="tabela-paciente-cell">${avatarChip(nomePaciente)}<span>${nomePaciente}</span></div></td>
+            <td><div class="tabela-paciente-cell">${avatarChip(nomePaciente)}<span>${nomePaciente}${a.psicologa_nome ? `<small class="d-block text-muted">${a.psicologa_nome}</small>` : ''}</span></div></td>
             <td>${unidadeAtend}</td>
             <td>${dataAtend}${a.hora_atendimento ? `<br><small class="fw-semibold">${a.hora_atendimento}</small>` : ''}</td>
             <td>${tipoPacote}</td>
@@ -119,7 +122,37 @@ function renderAgenda(dadosCustom = null) {
     });
     document.getElementById('agendaTbody').innerHTML = html || '<tr><td colspan="8" class="text-center py-3 text-muted">Nenhum atendimento encontrado</td></tr>';
 
+    // O calendário mostra o mesmo recorte de psicóloga da lista
+    atendimentosCalendario = psicologa ? base.filter(a => psicologa === 'sem' ? !a.psicologa_id : String(a.psicologa_id) === psicologa) : null;
     atualizarEventosCalendario();
+}
+
+let atendimentosCalendario = null;
+
+// Monta as opções de psicóloga a partir das próprias sessões (não exige acesso a Usuários).
+// Psicóloga logada já recebe só as suas sessões do servidor, então o filtro some para ela.
+function atualizarFiltroPsicologas() {
+    const select = document.getElementById('filtroPsicologa');
+    const box = document.getElementById('filtroPsicologaBox');
+    if (!select) return;
+    if (usuarioLogado?.tipo === 'psicologa') { box?.classList.add('d-none'); return; }
+
+    const mapa = new Map();
+    let temSem = false;
+    (dados.atendimentos || []).forEach(a => {
+        if (a.psicologa_id) mapa.set(String(a.psicologa_id), a.psicologa_nome || `Psicóloga #${a.psicologa_id}`);
+        else temSem = true;
+    });
+    const chave = [...mapa.entries()].map(e => e.join(':')).join('|') + (temSem ? '|sem' : '');
+    if (select.dataset.chave === chave) return;
+
+    const atual = select.value;
+    select.innerHTML = '<option value="">Todas as psicólogas</option>'
+        + [...mapa.entries()].sort((a, b) => a[1].localeCompare(b[1]))
+            .map(([id, nome]) => `<option value="${id}">${nome}</option>`).join('')
+        + (temSem ? '<option value="sem">Sem psicóloga vinculada</option>' : '');
+    select.dataset.chave = chave;
+    if ([...select.options].some(o => o.value === atual)) select.value = atual;
 }
 
 // ====================== CALENDÁRIO VISUAL DA AGENDA ======================
@@ -173,7 +206,7 @@ function badgeClassePorStatus(status) {
 }
 
 function montarEventosCalendarioAgenda() {
-    return (dados.atendimentos || []).map(a => {
+    return (atendimentosCalendario || dados.atendimentos || []).map(a => {
         const cor = corEventoAgendaPorStatus(a.status);
         const dataISO = formataDataISO(a.data_atendimento);
         if (!dataISO) return null;
@@ -244,6 +277,8 @@ function limparFiltrosAgenda() {
     document.getElementById('filtroPacote').value = '';
     document.getElementById('filtroStatus').value = '';
     document.getElementById('filtroUnidade').value = '';
+    const filtroPsi = document.getElementById('filtroPsicologa');
+    if (filtroPsi) filtroPsi.value = '';
     renderAgenda();
 }
 

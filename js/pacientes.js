@@ -28,7 +28,7 @@ function renderPacientes() {
             <td><div class="tabela-paciente-cell">${avatarChip(p.nome)}<span>${p.nome}</span></div></td>
             <td>${p.telefone}</td>
             <td>${calcularIdade(p.data_nascimento)}</td>
-            <td><span class="badge-custom ${badgeClasseStatusPaciente(p.status)}">${p.status || 'Ativo'}</span></td>
+            <td><span class="badge-custom ${badgeClasseStatusPaciente(p.status)}">${p.status || 'Ativo'}</span>${situacaoLgpd(p, termoLgpdCache?.versao) !== 'ok' ? ' <i class="ph ph-shield-warning text-warning" title="Termo LGPD pendente"></i>' : ''}</td>
             <td>${pacoteCell}</td>
             <td onclick="event.stopPropagation()">
                 ${p.telefone ? `<button class="btn btn-sm btn-outline-success" onclick="abrirWhatsAppPaciente('${p.id}'); return false;" title="Conversar no WhatsApp"><i class="bi bi-whatsapp"></i></button>` : ''}
@@ -36,7 +36,7 @@ function renderPacientes() {
                 <button class="btn btn-sm btn-outline-primary" onclick="irParaProntuarioPaciente('${p.id}', '${(p.nome || '').replace(/'/g, "\\'")}'); return false;" title="Abrir prontuário">
                     <i class="bi bi-journal-medical"></i>
                 </button>
-                ${podeExcluir ? `<button class="btn btn-sm btn-outline text-danger" onclick="excluirPaciente('${p.id}'); return false;"><i class="bi bi-trash"></i></button>` : ''}
+                ${podeExcluir ? `<button class="btn btn-sm btn-outline text-danger" onclick="excluirPaciente('${p.id}'); return false;" title="Excluir paciente"><i class="bi bi-trash"></i></button>` : ''}
             </td>
         </tr>`;
     });
@@ -63,14 +63,15 @@ async function editarPaciente(id) {
     resetPacienteForm();
     document.getElementById('pacId').value = p.id;
     document.getElementById('pacStatus').value = p.status || 'Ativo';
+    await preencherLgpdFormulario(p);
     document.getElementById('pacPacoteSec').classList.add('d-none');
     document.getElementById('modalPacienteTitulo').innerHTML = '<i class="ph ph-pencil-simple me-2"></i>Editar Paciente';
-    document.getElementById('pacNome').value = p.nome;
-    document.getElementById('pacCpf').value = p.cpf || '';
+    document.getElementById('pacNome').value = textoPlano(p.nome);
+    document.getElementById('pacCpf').value = textoPlano(p.cpf);
     document.getElementById('pacNasc').value = formataDataISO(p.data_nascimento);
-    document.getElementById('pacTel').value = p.telefone;
-    document.getElementById('pacEmail').value = p.email || '';
-    document.getElementById('pacEnd').value = p.endereco || '';
+    document.getElementById('pacTel').value = textoPlano(p.telefone);
+    document.getElementById('pacEmail').value = textoPlano(p.email);
+    document.getElementById('pacEnd').value = textoPlano(p.endereco);
     document.getElementById('pacPsicologa').value = p.psicologa_responsavel_id || '';
 
     atualizarCardPsicologaResponsavel({
@@ -87,14 +88,14 @@ async function editarPaciente(id) {
     if (btnArq) btnArq.classList.remove('d-none');
 
     if (p.responsavel_nome) {
-        document.getElementById('respNome').value = p.responsavel_nome;
-        document.getElementById('respTel').value = p.responsavel_telefone;
+        document.getElementById('respNome').value = textoPlano(p.responsavel_nome);
+        document.getElementById('respTel').value = textoPlano(p.responsavel_telefone);
     }
     if (p.emergencia_nome) {
-        document.getElementById('emergNome').value = p.emergencia_nome;
-        document.getElementById('emergTel').value = p.emergencia_telefone || '';
-        document.getElementById('emergParentesco').value = p.emergencia_parentesco || '';
-        document.getElementById('emergInfoAdicionais').value = p.emergencia_info_adicionais || '';
+        document.getElementById('emergNome').value = textoPlano(p.emergencia_nome);
+        document.getElementById('emergTel').value = textoPlano(p.emergencia_telefone);
+        document.getElementById('emergParentesco').value = textoPlano(p.emergencia_parentesco);
+        document.getElementById('emergInfoAdicionais').value = textoPlano(p.emergencia_info_adicionais);
     }
     let idade = calcularIdade(p.data_nascimento);
     document.getElementById('respSec').classList.toggle('d-none', idade >= 18);
@@ -124,6 +125,8 @@ function resetPacienteForm() {
     if (selectPsi) selectPsi.value = '';
     atualizarCardPsicologaResponsavel(null);
     document.getElementById('pacStatus').value = 'Ativo';
+    document.getElementById('pacLgpd').checked = false;
+    document.getElementById('pacLgpdInfo').innerHTML = '';
     document.getElementById('pacPacoteSec').classList.remove('d-none');
     document.getElementById('pacComPacote').checked = false;
     document.getElementById('pacPacoteCampos').classList.add('d-none');
@@ -323,7 +326,7 @@ function informarSessoesGeradas(geradas, erro) {
     if (!geradas) return;
     const n = geradas.criadas.length;
     if (geradas.conflitos.length) {
-        const lista = geradas.conflitos.map(c => `• ${c.nova_data} às ${c.nova_hora} — conflita com ${c.paciente_nome} (${c.motivo})`).join('\n');
+        const lista = geradas.conflitos.map(c => `• ${c.nova_data} às ${c.nova_hora} — conflita com ${textoPlano(c.paciente_nome)} (${c.motivo})`).join('\n');
         alert(`${n} sessões agendadas.\n\nAtenção — ${geradas.conflitos.length} conflito(s) de horário:\n\n${lista}\n\nUse o botão de status na Agenda para reagendar as sessões em conflito.`);
     } else {
         mostrarToast(`${n} sessões agendadas sem conflitos`);
@@ -361,7 +364,7 @@ function htmlResumoPacote(pacote) {
 
     if (!pacote) {
         return `<div class="p-3 rounded-3 h-100 d-flex flex-column justify-content-center align-items-start gap-2" style="background: rgba(91,138,154,0.06); border: 1px dashed rgba(91,138,154,0.4);">
-            <strong style="color:#5B8A9A;"><i class="ph ph-package me-1"></i>Nenhum pacote ativo</strong>
+            <strong style="color:#4A707D;"><i class="ph ph-package me-1"></i>Nenhum pacote ativo</strong>
             <span class="text-muted small">Cadastre um pacote para acompanhar as sessões.</span>
             ${btnNovo}
         </div>`;
@@ -394,7 +397,185 @@ function htmlResumoPacote(pacote) {
             ${kpi('Agendadas', pacote.sessoes_agendadas || 0, 'text-primary')}
             ${kpi('Cancel./Reag.', (pacote.sessoes_canceladas || 0) + (pacote.sessoes_reagendadas || 0), 'text-muted')}
         </div>
+        ${htmlPagamentoPacote(pacote)}
     </div>`;
+}
+
+// ---------- Termo de consentimento LGPD ----------
+let termoLgpdCache = null;
+
+async function obterTermoLgpd(recarregar = false) {
+    if (!termoLgpdCache || recarregar) {
+        try {
+            const result = await apiRequest('pacientes.php?termo_lgpd=1', 'GET', null, true);
+            termoLgpdCache = result.data;
+        } catch (e) { termoLgpdCache = null; }
+    }
+    return termoLgpdCache;
+}
+
+// Situação do aceite: 'ok' (versão atual), 'antigo' (aceitou versão anterior) ou 'pendente'
+function situacaoLgpd(p, versaoAtual) {
+    if (!p?.lgpd_aceite_em) return 'pendente';
+    return versaoAtual && p.lgpd_versao !== versaoAtual ? 'antigo' : 'ok';
+}
+
+function textoSituacaoLgpd(p, versaoAtual) {
+    const sit = situacaoLgpd(p, versaoAtual);
+    if (sit === 'pendente') return '<span class="text-danger"><i class="ph ph-warning me-1"></i>Termo LGPD pendente</span>';
+    const data = formataDataBR(String(p.lgpd_aceite_em).slice(0, 10));
+    if (sit === 'antigo') return `<span class="text-warning"><i class="ph ph-warning me-1"></i>Aceitou a versão ${escaparHtml(p.lgpd_versao)} em ${data} — o termo mudou para a ${escaparHtml(versaoAtual)}</span>`;
+    return `<span class="text-success"><i class="ph ph-shield-check me-1"></i>Termo LGPD aceito em ${data} (v${escaparHtml(p.lgpd_versao)})</span>`;
+}
+
+async function preencherLgpdFormulario(p) {
+    const termo = await obterTermoLgpd();
+    const sit = situacaoLgpd(p, termo?.versao);
+    document.getElementById('pacLgpd').checked = sit === 'ok';
+    document.getElementById('pacLgpdInfo').innerHTML = p ? textoSituacaoLgpd(p, termo?.versao) : '';
+}
+
+async function abrirTermoLgpd() {
+    const termo = await obterTermoLgpd(true);
+    if (!termo) return;
+    document.getElementById('termoLgpdVersao').textContent = `versão ${termo.versao}`;
+    document.getElementById('termoLgpdTexto').textContent = textoPlano(termo.texto);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalTermoLgpd')).show();
+}
+
+// Versão para impressão, com campos para nome, documento e assinatura
+function imprimirTermoLgpd() {
+    if (!termoLgpdCache) return;
+    const nome = escaparHtml(document.getElementById('pacNome')?.value || '');
+    const janela = window.open('', '_blank');
+    if (!janela) { mostrarToast('Permita pop-ups para imprimir o termo', 'warning'); return; }
+    janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Termo de consentimento LGPD</title>
+<style>body{font-family:Georgia,serif;max-width:720px;margin:32px auto;padding:0 24px;line-height:1.55;color:#222}
+.texto{white-space:pre-wrap}.linha{margin-top:40px}.linha div{border-top:1px solid #333;width:360px;padding-top:4px}
+@media print{.noprint{display:none}}</style></head><body>
+<div class="texto">${escaparHtml(textoPlano(termoLgpdCache.texto))}</div>
+<p style="margin-top:24px">Versão do termo: ${escaparHtml(termoLgpdCache.versao)}</p>
+<p>Nome do paciente: <strong>${nome || '______________________________________'}</strong></p>
+<p>Responsável legal (se menor de idade): ______________________________________</p>
+<p>Local e data: ____________________________, ____/____/________</p>
+<div class="linha"><div>Assinatura</div></div>
+<p class="noprint" style="text-align:center;margin-top:32px"><button onclick="window.print()">Imprimir</button></p>
+</body></html>`);
+    janela.document.close();
+    setTimeout(() => janela.print(), 300);
+}
+
+// ---------- Pagamento do pacote ----------
+function moedaBR(v) {
+    return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function badgePagamento(situacao) {
+    const classes = { 'Pago': 'bg-success-subtle text-success-emphasis', 'Parcial': 'bg-warning-subtle text-warning-emphasis', 'Pendente': 'bg-danger-subtle text-danger-emphasis' };
+    return situacao && situacao !== 'Sem valor' ? `<span class="badge ${classes[situacao] || 'bg-secondary-subtle'}">${situacao}</span>` : '';
+}
+
+function htmlPagamentoPacote(pacote) {
+    if (!pacote.status_pagamento || pacote.status_pagamento === 'Sem valor') return '';
+    const podeLancar = userHasPermission('financeiro', 'criar') && pacote.saldo_pagamento > 0;
+    const pct = pacote.valor_total > 0 ? Math.min(100, Math.round(pacote.valor_pago * 100 / pacote.valor_total)) : 0;
+    return `<div class="mt-3 pt-3 border-top">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+            <span class="small"><i class="ph ph-currency-circle-dollar me-1"></i>Pagamento ${badgePagamento(pacote.status_pagamento)}</span>
+            <span class="d-flex gap-1">
+                ${podeLancar ? `<button class="btn btn-sm btn-outline-success" onclick="abrirPagamentoPacote()"><i class="ph ph-hand-coins me-1"></i>Registrar pagamento</button>` : ''}
+                ${pacote.valor_pago > 0 ? `<button class="btn btn-sm btn-outline-secondary" onclick="emitirReciboPacote('${pacote.id}')"><i class="ph ph-receipt me-1"></i>Recibo</button>` : ''}
+            </span>
+        </div>
+        <div class="d-flex justify-content-between small text-muted mb-1"><span>Pago ${moedaBR(pacote.valor_pago)} de ${moedaBR(pacote.valor_total)}</span>${pacote.saldo_pagamento > 0 ? `<span class="text-danger">Falta ${moedaBR(pacote.saldo_pagamento)}</span>` : ''}</div>
+        <div class="progress" style="height:6px;"><div class="progress-bar bg-success" style="width:${pct}%"></div></div>
+    </div>`;
+}
+
+let pacotePagamentoAtual = null;
+
+async function abrirPagamentoPacote() {
+    const result = await apiRequest(`pacientes.php?id=${pacienteVisaoAtualId}&completo=true`);
+    const pacote = result?.data?.pacote;
+    if (!pacote) return;
+    pacotePagamentoAtual = pacote;
+    document.getElementById('pagPacoteInfo').textContent = `Pacote ${pacote.tipo_pacote} — pago ${moedaBR(pacote.valor_pago)} de ${moedaBR(pacote.valor_total)}`;
+    document.getElementById('pagValor').value = pacote.saldo_pagamento.toFixed(2);
+    document.getElementById('pagValor').max = pacote.saldo_pagamento;
+    document.getElementById('pagData').value = hojeISO();
+    document.getElementById('pagForma').value = pacote.forma_pagamento || 'Pix';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPagamentoPacote')).show();
+}
+
+async function salvarPagamentoPacote() {
+    if (!pacotePagamentoAtual) return;
+    const valor = parseFloat(document.getElementById('pagValor').value);
+    if (!(valor > 0)) { mostrarToast('Informe o valor recebido', 'warning'); return; }
+    try {
+        const result = await apiRequest('pacotes.php', 'POST', {
+            acao: 'pagamento',
+            pacote_id: pacotePagamentoAtual.id,
+            valor,
+            data: document.getElementById('pagData').value,
+            forma_pagamento: document.getElementById('pagForma').value,
+            unidade: document.getElementById('pagUnidade').value
+        });
+        if (result.success) {
+            bootstrap.Modal.getInstance(document.getElementById('modalPagamentoPacote'))?.hide();
+            mostrarToast(`Pagamento registrado — situação: ${result.data.status_pagamento}`);
+            await Promise.all([carregarPacientes(), carregarFinanceiro()]);
+            renderPacientes();
+            selecionarPacienteLista(pacienteVisaoAtualId);
+            if (result.data.status_pagamento === 'Pago' && confirm('Pacote quitado. Emitir o recibo agora?')) {
+                emitirReciboPacote(pacotePagamentoAtual.id);
+            }
+        }
+    } catch (error) { /* toast já exibido */ }
+}
+
+// Recibo: abre uma página de impressão (o navegador salva em PDF em "Imprimir > Salvar como PDF")
+async function emitirReciboPacote(pacoteId) {
+    const janela = window.open('', '_blank');
+    if (!janela) { mostrarToast('Permita pop-ups para emitir o recibo', 'warning'); return; }
+    janela.document.write('<p style="font-family:sans-serif">Gerando recibo...</p>');
+    try {
+        const result = await apiRequest(`pacotes.php?recibo=${encodeURIComponent(pacoteId)}`);
+        const r = result.data;
+        const p = r.pacote;
+        const clinica = r.clinica || {};
+        const nomeClinica = escaparHtml(textoPlano(clinica.nome_sistema || 'Espaço Guanais'));
+        const pagador = escaparHtml(textoPlano(p.responsavel_nome || p.paciente_nome));
+        const linhas = r.pagamentos.map(pg => `<tr><td>${pg.data}</td><td>${escaparHtml(pg.forma_pagamento)}</td><td style="text-align:right">${moedaBR(pg.valor)}</td></tr>`).join('');
+        const numero = String(p.id).replace(/^pac_/, '');
+
+        janela.document.open();
+        janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Recibo ${numero}</title>
+<style>
+  body{font-family:Georgia,'Times New Roman',serif;color:#222;max-width:720px;margin:32px auto;padding:0 24px;line-height:1.5}
+  h1{font-size:22px;margin:0}.topo{display:flex;justify-content:space-between;border-bottom:2px solid #4F6D60;padding-bottom:12px;margin-bottom:20px}
+  .valor{font-size:20px;font-weight:bold;color:#4F6D60}table{width:100%;border-collapse:collapse;margin:16px 0}
+  td,th{border-bottom:1px solid #ddd;padding:6px 4px;text-align:left;font-size:14px}.muted{color:#666;font-size:13px}
+  .assinatura{margin-top:64px;text-align:center}.assinatura div{border-top:1px solid #333;width:320px;margin:0 auto;padding-top:4px}
+  @media print{.noprint{display:none}body{margin:0 auto}}
+</style></head><body>
+<div class="topo"><div><h1>${nomeClinica}</h1>
+  ${clinica.recibo_cnpj ? `<div class="muted">CNPJ/CPF: ${escaparHtml(textoPlano(clinica.recibo_cnpj))}</div>` : ''}
+  ${clinica.recibo_endereco ? `<div class="muted">${escaparHtml(textoPlano(clinica.recibo_endereco))}</div>` : ''}</div>
+  <div style="text-align:right"><strong>RECIBO</strong><div class="muted">Nº ${escaparHtml(numero)}</div><div class="valor">${moedaBR(r.valor_pago)}</div></div></div>
+<p>Recebemos de <strong>${pagador}</strong>${p.responsavel_nome ? `, responsável por <strong>${escaparHtml(textoPlano(p.paciente_nome))}</strong>` : ''}${p.paciente_cpf ? ` (CPF ${escaparHtml(textoPlano(p.paciente_cpf))})` : ''},
+a importância de <strong>${moedaBR(r.valor_pago)}</strong> referente ao pacote <strong>${escaparHtml(p.tipo_pacote)}</strong>
+de ${p.total_sessoes || ''} sessão(ões) de psicoterapia, período de ${p.data_inicio}${p.data_fim ? ' a ' + p.data_fim : ''}.</p>
+<table><thead><tr><th>Data</th><th>Forma de pagamento</th><th style="text-align:right">Valor</th></tr></thead><tbody>${linhas}</tbody></table>
+<p class="muted">Valor do pacote: ${moedaBR(p.valor_total)} · Situação: ${r.status_pagamento}${r.saldo_pagamento > 0 ? ` · Saldo a pagar: ${moedaBR(r.saldo_pagamento)}` : ''}</p>
+<p>Emitido em ${r.emitido_em}.</p>
+<div class="assinatura"><div>${escaparHtml(textoPlano(clinica.recibo_responsavel || nomeClinica))}</div></div>
+<p class="noprint" style="text-align:center;margin-top:32px"><button onclick="window.print()" style="padding:8px 20px;font-size:15px">Imprimir / Salvar em PDF</button></p>
+</body></html>`);
+        janela.document.close();
+        setTimeout(() => janela.print(), 400);
+    } catch (error) {
+        janela.close();
+    }
 }
 
 function htmlSessoesRecentes(sessoes) {
@@ -422,7 +603,7 @@ function linkWhatsApp(telefone, mensagem) {
 }
 
 function primeiroNome(nome) {
-    return String(nome || '').trim().split(/\s+/)[0] || '';
+    return textoPlano(nome).trim().split(/\s+/)[0] || '';
 }
 
 function abrirWhatsAppSessao(idAtendimento) {
@@ -448,7 +629,7 @@ function abrirStatusSessao(id) {
     let a = dados.atendimentos.find(x => String(x.id_atendimento) === String(id));
     document.getElementById('statusSessaoId').value = id;
     document.getElementById('statusSessaoValor').value = a?.status || 'Confirmado';
-    document.getElementById('statusSessaoInfo').textContent = a ? `${a.paciente_nome} — ${dataHoraSessao(a)} (${a.unidade})` : `Sessão ${id}`;
+    document.getElementById('statusSessaoInfo').textContent = textoPlano(a ? `${a.paciente_nome} — ${dataHoraSessao(a)} (${a.unidade})` : `Sessão ${id}`);
     document.getElementById('statusSessaoNovaData').value = '';
     document.getElementById('statusSessaoNovaHora').value = a?.hora_atendimento || '';
     document.getElementById('statusSessaoMotivo').value = '';
@@ -509,7 +690,8 @@ document.getElementById('pacienteForm')?.addEventListener('submit', async (e) =>
         email: document.getElementById('pacEmail').value,
         endereco: document.getElementById('pacEnd').value,
         psicologa_responsavel_id: document.getElementById('pacPsicologa').value || null,
-        status: document.getElementById('pacStatus').value || 'Ativo'
+        status: document.getElementById('pacStatus').value || 'Ativo',
+        lgpd_aceite: document.getElementById('pacLgpd').checked
     };
 
     if (!id && document.getElementById('pacComPacote').checked) {

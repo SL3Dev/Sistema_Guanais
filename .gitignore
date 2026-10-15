@@ -6,3 +6,4 @@ api/mysql_backup.cnf
 uploads/pacientes/*
 !uploads/pacientes/.htaccess
 api/backup.local.json
+certificado_clinica_CA.crt

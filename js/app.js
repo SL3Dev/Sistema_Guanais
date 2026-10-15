@@ -121,7 +121,7 @@ async function carregarPsicologasResponsaveis() {
         psicologas.forEach(psi => {
             const option = document.createElement('option');
             option.value = psi.id;
-            option.textContent = psi.nome || psi.usuario || `Psicóloga #${psi.id}`;
+            option.textContent = textoPlano(psi.nome || psi.usuario || `Psicóloga #${psi.id}`);
             option.dataset.foto = psi.foto_perfil || '';
             option.dataset.email = psi.email || '';
             option.dataset.abordagem = psi.abordagem || '';
@@ -153,8 +153,8 @@ function atualizarCardPsicologaResponsavel(dadosPsicologa = null) {
 
     const fotoPath = dadosPsicologa.foto || 'https://placehold.co/64x64';
     foto.src = fotoPath;
-    nome.textContent = dadosPsicologa.nome;
-    tipo.textContent = dadosPsicologa.tipo_psicoterapia ? `Psicoterapia: ${dadosPsicologa.tipo_psicoterapia}` : 'Psicóloga responsável';
+    nome.textContent = textoPlano(dadosPsicologa.nome);
+    tipo.textContent = textoPlano(dadosPsicologa.tipo_psicoterapia ? `Psicoterapia: ${dadosPsicologa.tipo_psicoterapia}` : 'Psicóloga responsável');
 
     const infoParts = [];
     if (dadosPsicologa.abordagem) infoParts.push(`Abordagem: ${dadosPsicologa.abordagem}`);
@@ -175,16 +175,16 @@ function destacarPacienteNaLista(p) {
     const psiTipo = document.getElementById('pacienteHighlightPsiTipo');
     const psiInfo = document.getElementById('pacienteHighlightPsiInfo');
 
-    if (nome) nome.textContent = p.nome || 'Paciente';
+    if (nome) nome.textContent = textoPlano(p.nome || 'Paciente');
     if (id) id.textContent = `ID ${p.id || '—'}`;
     if (psiFoto) psiFoto.src = p.psicologa_foto || 'https://placehold.co/72x72';
-    if (psiNome) psiNome.textContent = p.psicologa_nome || 'Psicóloga não vinculada';
-    if (psiTipo) psiTipo.textContent = p.psicologa_tipo_psicoterapia ? `Psicoterapia: ${p.psicologa_tipo_psicoterapia}` : '';
+    if (psiNome) psiNome.textContent = textoPlano(p.psicologa_nome || 'Psicóloga não vinculada');
+    if (psiTipo) psiTipo.textContent = textoPlano(p.psicologa_tipo_psicoterapia ? `Psicoterapia: ${p.psicologa_tipo_psicoterapia}` : '');
 
     const infoParts = [];
     if (p.psicologa_abordagem) infoParts.push(`Abordagem: ${p.psicologa_abordagem}`);
     if (p.psicologa_email) infoParts.push(p.psicologa_email);
-    if (psiInfo) psiInfo.textContent = infoParts.join(' • ') || 'Selecione uma psicóloga responsável no cadastro para exibir os dados completos.';
+    if (psiInfo) psiInfo.textContent = textoPlano(infoParts.join(' • ')) || 'Selecione uma psicóloga responsável no cadastro para exibir os dados completos.';
 
     pacienteVisaoAtualId = p.id;
 
@@ -199,7 +199,10 @@ function destacarPacienteNaLista(p) {
     if (boxPacote) boxPacote.innerHTML = 'pacote' in p ? htmlResumoPacote(p.pacote) : '';
 
     const boxSessoes = document.getElementById('pacienteHighlightSessoes');
-    if (boxSessoes) boxSessoes.innerHTML = 'sessoes_recentes' in p ? htmlSessoesRecentes(p.sessoes_recentes) : '';
+    if (boxSessoes) {
+        boxSessoes.innerHTML = `<div class="small mb-2">${textoSituacaoLgpd(p, termoLgpdCache?.versao)}</div>`
+            + ('sessoes_recentes' in p ? htmlSessoesRecentes(p.sessoes_recentes) : '');
+    }
 
     card.classList.remove('d-none');
 }

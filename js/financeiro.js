@@ -189,7 +189,7 @@ async function editarDespesa(id) {
     const despesa = dados.despesas.find(d => d.id === id);
     if (!despesa) return;
     
-    document.getElementById('despDesc').value = despesa.descricao || '';
+    document.getElementById('despDesc').value = textoPlano(despesa.descricao);
     document.getElementById('despCat').value = despesa.categoria || 'Fixa';
     document.getElementById('despValor').value = despesa.valor_total || 0;
     document.getElementById('despParcelas').value = despesa.num_parcelas || 1;

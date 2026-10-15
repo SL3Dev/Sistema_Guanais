@@ -4,21 +4,21 @@
 // sempre vão direto pra rede, para nunca servir dados de paciente/financeiro
 // desatualizados ou de outra sessão.
 
-const CACHE_NAME = 'espaco-guanais-v8';
+const CACHE_NAME = 'espaco-guanais-v13';
 const APP_SHELL = [
     './',
     'index.html',
-    'css/style.css?v=9',
-    'js/core.js?v=13',
-    'js/dashboard.js?v=13',
-    'js/pacientes.js?v=13',
-    'js/agenda.js?v=13',
-    'js/financeiro.js?v=13',
-    'js/atendimentos.js?v=13',
-    'js/importar-exportar.js?v=13',
-    'js/relatorios.js?v=13',
-    'js/backup.js?v=13',
-    'js/app.js?v=13',
+    'css/style.css?v=11',
+    'js/core.js?v=18',
+    'js/dashboard.js?v=18',
+    'js/pacientes.js?v=18',
+    'js/agenda.js?v=18',
+    'js/financeiro.js?v=18',
+    'js/atendimentos.js?v=18',
+    'js/importar-exportar.js?v=18',
+    'js/relatorios.js?v=18',
+    'js/backup.js?v=18',
+    'js/app.js?v=18',
     'icons/icon-192.png',
     'icons/icon-512.png'
 ];

@@ -8,6 +8,13 @@
 require_once 'config.php';
 
 function selectPacienteComPsicologa($db, $whereSql, $params = [], $single = false) {
+    // Psicóloga logada: só os pacientes vinculados a ela (vale para listagem, busca e detalhe)
+    $psicologaId = psicologaLogadaId();
+    if ($psicologaId && stripos(ltrim($whereSql), 'WHERE ') === 0) {
+        $whereSql = 'WHERE p.psicologa_responsavel_id = ? AND ' . substr(ltrim($whereSql), 6);
+        array_unshift($params, $psicologaId);
+    }
+
     $queries = [
         "SELECT p.*, u.nome AS psicologa_nome, u.email AS psicologa_email, u.foto_perfil AS psicologa_foto, u.abordagem AS psicologa_abordagem, u.tipo_psicoterapia AS psicologa_tipo_psicoterapia FROM pacientes p LEFT JOIN usuarios u ON u.id = p.psicologa_responsavel_id $whereSql",
         "SELECT p.*, u.nome AS psicologa_nome, u.email AS psicologa_email, u.foto_perfil AS psicologa_foto FROM pacientes p LEFT JOIN usuarios u ON u.id = p.psicologa_responsavel_id $whereSql",
@@ -51,7 +58,7 @@ function buscarPacoteAtivo($db, $pacienteId) {
     }
     if (!$pacote) return null;
 
-    $pacote = array_merge($pacote, calcularAcompanhamentoPacote($db, $pacote));
+    $pacote = array_merge($pacote, calcularAcompanhamentoPacote($db, $pacote), resumoPagamentoPacote($db, $pacote));
     $pacote['valor_total'] = floatval($pacote['valor_total']);
     $pacote['data_inicio'] = formatDateToBR($pacote['data_inicio']);
     $pacote['data_fim'] = formatDateToBR($pacote['data_fim']);
@@ -69,7 +76,7 @@ function criarPacoteParaPaciente($db, $pacienteId, $dados) {
     $totalSessoes = !empty($dados['total_sessoes']) ? max(1, intval($dados['total_sessoes'])) : sessoesPadraoPorTipo($tipo);
     $formas = ['Pix', 'Dinheiro', 'Cartão Crédito', 'Cartão Débito'];
 
-    $id = 'pac_' . time() . '_' . substr(md5(uniqid()), 0, 6);
+    $id = 'pac_' . time() . '_' . bin2hex(random_bytes(2)) /* 19 caracteres: a coluna id é VARCHAR(20) */;
     $stmt = $db->prepare("INSERT INTO pacotes (id, paciente_id, tipo_pacote, data_inicio, data_fim, total_sessoes, valor_total, forma_pagamento, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Ativo')");
     $stmt->execute([
         $id, $pacienteId, $tipo, $inicio, $dataFim->format('Y-m-d'), $totalSessoes,
@@ -79,6 +86,23 @@ function criarPacoteParaPaciente($db, $pacienteId, $dados) {
     // Log de auditoria fica a cargo de quem chama, fora da transação
     // (ensureLogAuditoriaTable faz DDL, que causa commit implícito no MySQL)
     return $id;
+}
+
+// Registra (ou retira) o aceite do termo LGPD. Só mexe se o campo vier no envio;
+// um aceite já registrado na versão atual mantém a data original.
+function aplicarAceiteLgpd($db, $pacienteId, $input) {
+    if (!array_key_exists('lgpd_aceite', $input)) return;
+    if ($input['lgpd_aceite']) {
+        $versao = termoLgpdAtual($db)['versao'];
+        $stmt = $db->prepare("UPDATE pacientes SET lgpd_aceite_em = NOW(), lgpd_versao = ?
+                              WHERE id = ? AND (lgpd_aceite_em IS NULL OR lgpd_versao IS NULL OR lgpd_versao <> ?)");
+        $stmt->execute([$versao, $pacienteId, $versao]);
+        if ($stmt->rowCount()) registrarLogAuditoria('pacientes', 'editar', $pacienteId, 'Aceite do termo LGPD v' . $versao);
+    } else {
+        $stmt = $db->prepare("UPDATE pacientes SET lgpd_aceite_em = NULL, lgpd_versao = NULL WHERE id = ? AND lgpd_aceite_em IS NOT NULL");
+        $stmt->execute([$pacienteId]);
+        if ($stmt->rowCount()) registrarLogAuditoria('pacientes', 'editar', $pacienteId, 'Consentimento LGPD revogado');
+    }
 }
 
 function normalizarStatusPaciente($status) {
@@ -93,6 +117,10 @@ switch ($method) {
     case 'GET':
         requirePermission('pacientes', 'visualizar');
         // Listar todos os pacientes ou buscar por ID
+        // Texto e versão atuais do termo de consentimento LGPD
+        if (isset($_GET['termo_lgpd'])) {
+            successResponse(termoLgpdAtual($db), 'Termo LGPD');
+        }
         try {
             if (isset($_GET['id'])) {
                 // Verificar se é para buscar informações completas (com pacote e atendimentos)
@@ -189,7 +217,9 @@ switch ($method) {
                         'sessoes_consumidas' => $pac['sessoes_consumidas'],
                         'sessoes_estimadas' => $pac['sessoes_estimadas'],
                         'sessoes_restantes' => $pac['sessoes_restantes'],
-                        'vencido' => $pac['vencido']
+                        'vencido' => $pac['vencido'],
+                        'status_pagamento' => $pac['status_pagamento'],
+                        'saldo_pagamento' => $pac['saldo_pagamento']
                     ] : null;
                 }
                 unset($paciente);
@@ -260,6 +290,7 @@ switch ($method) {
             if (!empty($pacoteCriadoId)) {
                 registrarLogAuditoria('pacotes', 'criar', $pacoteCriadoId, 'Paciente ' . $id . ' — ' . $input['pacote']['tipo_pacote']);
                 $pct = $input['pacote'];
+                $pct['id'] = $pacoteCriadoId; // vincula o lançamento financeiro ao pacote
                 if (!isset($pct['lancar_financeiro']) || $pct['lancar_financeiro']) {
                     $pct['data_inicio'] = !empty($pct['data_inicio']) ? $pct['data_inicio'] : date('Y-m-d');
                     try {
@@ -287,6 +318,7 @@ switch ($method) {
             }
 
             if ($result) {
+                aplicarAceiteLgpd($db, $id, $input);
                 // Buscar paciente criado
                 $paciente = selectPacienteComPsicologa($db, "WHERE p.id = ?", [$id], true);
                 $paciente['data_nascimento'] = formatDateToBR($paciente['data_nascimento']);
@@ -364,6 +396,7 @@ switch ($method) {
             ]);
             
             if ($result) {
+                aplicarAceiteLgpd($db, $input['id'], $input);
                 $paciente = selectPacienteComPsicologa($db, "WHERE p.id = ?", [$input['id']], true);
                 $paciente['data_nascimento'] = formatDateToBR($paciente['data_nascimento']);
 

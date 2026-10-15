@@ -4,6 +4,44 @@
  * Scripts clássicos carregados em ordem pelo index.html (escopo global compartilhado).
  */
 
+// ---------- Configurações: termo LGPD e dados do recibo ----------
+async function carregarConfigTermoRecibo() {
+    if (!document.getElementById('cfgTermoTexto')) return;
+    try {
+        const [termo, cfgs] = await Promise.all([
+            obterTermoLgpd(true),
+            apiRequest('configuracoes.php', 'GET', null, true)
+        ]);
+        const mapa = Object.fromEntries((cfgs.data || []).map(c => [c.chave, c.valor]));
+        document.getElementById('cfgTermoVersao').value = termo?.versao || '1.0';
+        document.getElementById('cfgTermoTexto').value = textoPlano(termo?.texto || '');
+        document.getElementById('cfgReciboCnpj').value = textoPlano(mapa.recibo_cnpj);
+        document.getElementById('cfgReciboEndereco').value = textoPlano(mapa.recibo_endereco);
+        document.getElementById('cfgReciboResponsavel').value = textoPlano(mapa.recibo_responsavel);
+    } catch (e) { /* sem permissão de configurações */ }
+}
+
+async function salvarConfigTermoRecibo(qual) {
+    const pares = qual === 'termo'
+        ? [['termo_lgpd_versao', document.getElementById('cfgTermoVersao').value.trim() || '1.0'],
+           ['termo_lgpd_texto', document.getElementById('cfgTermoTexto').value.trim()]]
+        : [['recibo_cnpj', document.getElementById('cfgReciboCnpj').value.trim()],
+           ['recibo_endereco', document.getElementById('cfgReciboEndereco').value.trim()],
+           ['recibo_responsavel', document.getElementById('cfgReciboResponsavel').value.trim()]];
+    if (qual === 'termo' && !pares[1][1]) { mostrarToast('O texto do termo não pode ficar vazio', 'warning'); return; }
+    try {
+        for (const [chave, valor] of pares) {
+            await apiRequest('configuracoes.php', 'PUT', { chave, valor });
+        }
+        mostrarToast(qual === 'termo' ? 'Termo LGPD salvo' : 'Dados do recibo salvos');
+        if (qual === 'termo') { await obterTermoLgpd(true); renderPacientes(); }
+    } catch (e) { /* toast já exibido */ }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelector('[data-bs-target="#configDados"]')?.addEventListener('shown.bs.tab', carregarConfigTermoRecibo);
+});
+
 let backupStatusAtual = null;
 let backupDestinosEdicao = [];
 

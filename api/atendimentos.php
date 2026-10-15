@@ -101,12 +101,24 @@ switch ($method) {
                 $params[] = $unidade;
             }
             
+            // Psicóloga logada: só as sessões dos pacientes dela
+            if ($psicologaId = psicologaLogadaId()) {
+                $where[] = "p.psicologa_responsavel_id = ?";
+                $params[] = $psicologaId;
+            }
+            if (!empty($_GET['psicologa_id'])) {
+                $where[] = "p.psicologa_responsavel_id = ?";
+                $params[] = intval($_GET['psicologa_id']);
+            }
+
             $whereClause = !empty($where) ? 'WHERE ' . implode(' AND ', $where) : '';
-            
-            $sql = "SELECT a.*, p.cpf, p.telefone as telefone_paciente, p.email as email_paciente, p.psicologa_responsavel_id
-                    FROM atendimentos a 
-                    LEFT JOIN pacientes p ON a.paciente_id = p.id 
-                    $whereClause 
+
+            $sql = "SELECT a.*, p.cpf, p.telefone as telefone_paciente, p.email as email_paciente, p.psicologa_responsavel_id,
+                           u.nome AS psicologa_nome
+                    FROM atendimentos a
+                    LEFT JOIN pacientes p ON a.paciente_id = p.id
+                    LEFT JOIN usuarios u ON u.id = p.psicologa_responsavel_id
+                    $whereClause
                     ORDER BY a.data_atendimento DESC, a.hora_atendimento DESC, a.id_atendimento DESC";
             
             $stmt = $db->prepare($sql);
@@ -126,13 +138,19 @@ switch ($method) {
                     && !empty($atendimento['psicologa_responsavel_id'])
                     && intval($atendimento['psicologa_responsavel_id']) === intval($_SESSION['user_id'] ?? 0));
 
-                // Somente a psicóloga vinculada (ou o admin) pode visualizar evolução/prontuário
-                if (!$podeVerEvolucao) {
+                // Evolução (prontuário) só sai ao abrir UM atendimento, pela psicóloga vinculada ou admin.
+                // A listagem geral nunca carrega prontuários (LGPD: dado de saúde, acesso registrado).
+                if (!$podeVerEvolucao || empty($id)) {
                     unset($atendimento['evolucao']);
+                } elseif (!empty($id)) {
+                    registrarLogAuditoria('prontuario', 'visualizar', $atendimento['id_atendimento'],
+                        $atendimento['paciente_nome'] . ' — sessão de ' . $atendimento['data_atendimento']);
                 }
 
+                $atendimento['psicologa_id'] = $atendimento['psicologa_responsavel_id'] !== null ? intval($atendimento['psicologa_responsavel_id']) : null;
                 unset($atendimento['psicologa_responsavel_id']);
             }
+            unset($atendimento);
             
             // Calcular resumo
             $totalAtendimentos = count($atendimentos);

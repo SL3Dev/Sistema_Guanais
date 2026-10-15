@@ -62,13 +62,14 @@ function atualizarSparklinesDashboard() {
 }
 
 // Avatar circular com iniciais coloridas, cor determinística por nome
+// Cores das iniciais com contraste mínimo de 4,5:1 sobre o fundo (WCAG AA)
 const AVATAR_PALETTE = [
     { bg: '#E7EEE9', fg: '#4F6D60' },
-    { bg: '#EAF1F3', fg: '#5B8A9A' },
-    { bg: '#F3E4D8', fg: '#C08A5C' },
-    { bg: '#F0E6EC', fg: '#9C5D7A' },
-    { bg: '#EFEAE0', fg: '#8A7B5C' },
-    { bg: '#E3EAF0', fg: '#5C7A9C' }
+    { bg: '#EAF1F3', fg: '#4B717E' },
+    { bg: '#F3E4D8', fg: '#835E3F' },
+    { bg: '#F0E6EC', fg: '#8E556F' },
+    { bg: '#EFEAE0', fg: '#74674D' },
+    { bg: '#E3EAF0', fg: '#506A88' }
 ];
 
 function iniciaisNome(nome) {
@@ -148,7 +149,17 @@ function renderizarAlertasAgenda() {
         .filter(({ r }) => r.vencido || r.sessoes_restantes <= 1)
         .sort((a, b) => (b.r.vencido - a.r.vencido) || (a.r.sessoes_restantes - b.r.sessoes_restantes));
 
-    const totalAlertas = faltasRecorrentes.length + excecoes.length + pacotesAlerta.length;
+    // Pacotes com pagamento pendente ou parcial
+    const pagamentosPendentes = (dados.pacientes || [])
+        .filter(p => p.pacote_resumo && ['Pendente', 'Parcial'].includes(p.pacote_resumo.status_pagamento))
+        .sort((a, b) => (b.pacote_resumo.saldo_pagamento || 0) - (a.pacote_resumo.saldo_pagamento || 0));
+
+    // Pacientes em atendimento sem o termo LGPD aceito na versão atual
+    const versaoTermo = typeof termoLgpdCache !== 'undefined' ? termoLgpdCache?.versao : null;
+    const semTermo = (dados.pacientes || [])
+        .filter(p => ['Ativo', 'Em pausa', undefined, null, ''].includes(p.status) && situacaoLgpd(p, versaoTermo) !== 'ok');
+
+    const totalAlertas = faltasRecorrentes.length + excecoes.length + pacotesAlerta.length + pagamentosPendentes.length + (semTermo.length ? 1 : 0);
 
     const bellBadge = document.getElementById('headerBellBadge');
     if (bellBadge) {
@@ -175,6 +186,24 @@ function renderizarAlertasAgenda() {
                 <span>${nome} — ${qtd} faltas registradas este mês</span>
             </div>`;
     });
+
+    pagamentosPendentes.forEach(p => {
+        const r = p.pacote_resumo;
+        html += `
+            <div class="agenda-alerta-item" onclick="irParaAba('pacientes'); selecionarPacienteLista('${p.id}')">
+                <span class="badge-alerta falta">${r.status_pagamento === 'Parcial' ? 'Pgto parcial' : 'A receber'}</span>
+                <span>${p.nome} — pacote ${r.tipo_pacote} com ${moedaBR(r.saldo_pagamento)} a receber</span>
+            </div>`;
+    });
+
+    if (semTermo.length) {
+        const nomes = semTermo.slice(0, 3).map(p => p.nome).join(', ') + (semTermo.length > 3 ? ` e mais ${semTermo.length - 3}` : '');
+        html += `
+            <div class="agenda-alerta-item" onclick="irParaAba('pacientes'); selecionarPacienteLista('${semTermo[0].id}')">
+                <span class="badge-alerta excecao">LGPD</span>
+                <span>${semTermo.length} paciente(s) sem o termo de consentimento aceito: ${nomes}</span>
+            </div>`;
+    }
 
     pacotesAlerta.forEach(({ p, r }) => {
         const rotulo = r.vencido ? 'Vencido' : (r.sessoes_restantes === 0 ? 'Concluído' : 'Última sessão');
@@ -310,9 +339,51 @@ function fecharPreviewCardAoClicarFora(evento) {
     }
 }
 
+// ---------- Indicadores do mês (faltas, cancelamentos, ocupação, renovação, ticket) ----------
+async function carregarIndicadoresDashboard() {
+    const box = document.getElementById('dashIndicadores');
+    if (!box) return;
+    let ind;
+    try {
+        ind = (await apiRequest('indicadores.php?tipo=dashboard', 'GET', null, true)).data;
+    } catch (e) { box.innerHTML = ''; return; }
+
+    const pct = v => v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}%`;
+    // Variação em relação ao mês anterior; "bom" indica se subir é positivo
+    const variacao = (atual, anterior, bom) => {
+        if (atual === null || anterior === null || atual === undefined || anterior === undefined) return '';
+        const d = Math.round((atual - anterior) * 10) / 10;
+        if (d === 0) return '<small class="text-muted">= mês anterior</small>';
+        const melhor = bom === 'subir' ? d > 0 : d < 0;
+        return `<small class="${melhor ? 'text-success' : 'text-danger'}">${d > 0 ? '▲' : '▼'} ${String(Math.abs(d)).replace('.', ',')} p.p. vs mês anterior</small>`;
+    };
+    const card = (icone, rotulo, valor, detalhe, dica) => `
+        <div class="col-6 col-lg">
+            <div class="dash-card h-100" title="${dica}">
+                <div class="dash-card-head"><div class="dash-icon"><i class="ph ${icone}"></i></div><div class="dash-label">${rotulo}</div></div>
+                <div class="dash-value" style="font-size:1.6rem">${valor}</div>
+                <div>${detalhe}</div>
+            </div>
+        </div>`;
+
+    const m = ind.mes, a = ind.mes_anterior;
+    box.innerHTML =
+        card('ph-user-minus', 'Taxa de faltas', pct(m.taxa_faltas), variacao(m.taxa_faltas, a.taxa_faltas, 'descer') || `<small class="text-muted">${m.faltas} falta(s) no mês</small>`,
+             'Faltas ÷ (sessões realizadas + faltas) no mês atual')
+        + card('ph-calendar-x', 'Cancelamentos', pct(m.taxa_cancelamento), variacao(m.taxa_cancelamento, a.taxa_cancelamento, 'descer') || `<small class="text-muted">${m.canceladas} no mês</small>`,
+             'Sessões canceladas no mês atual')
+        + card('ph-calendar-check', 'Ocupação da semana', `${ind.sessoes_semana}`, `<small class="text-muted">sessões · próxima semana: ${ind.sessoes_proxima_semana}</small>`,
+             'Sessões agendadas/confirmadas de segunda a domingo')
+        + card('ph-arrows-clockwise', 'Renovação de pacotes', pct(ind.taxa_renovacao), `<small class="text-muted">${ind.pacotes_renovados_90d} de ${ind.pacotes_terminados_90d} (90 dias)</small>`,
+             'Pacotes que terminaram nos últimos 90 dias e foram seguidos de um novo pacote')
+        + card('ph-receipt', 'Ticket médio', ind.ticket_medio !== null ? moedaBR(ind.ticket_medio) : '—', '<small class="text-muted">por pacote (90 dias)</small>',
+             'Valor médio dos pacotes criados nos últimos 90 dias');
+}
+
 function renderDashboardSummaries() {
     atualizarSparklinesDashboard();
     renderizarAlertasAgenda();
+    carregarIndicadoresDashboard();
 
     // 0. Cards de topo (Sessões Hoje / Pacientes Ativos / Status Sessões / Resumo Financeiro)
     const hojeStr = hojeISO();
@@ -372,13 +443,13 @@ function renderDashboardSummaries() {
             <div class="row g-2">
                 <div class="col-6">
                     <div class="p-3 bg-light rounded shadow-sm">
-                        <small class="text-muted d-block text-uppercase" style="font-size: 0.65rem; letter-spacing: 1px;">Bruto</small>
+                        <small class="text-muted d-block text-uppercase" style="font-size: .75rem; letter-spacing: 1px;">Bruto</small>
                         <strong class="text-verde" style="font-size: 1.2rem;">R$ ${totalBruto.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong>
                     </div>
                 </div>
                 <div class="col-6">
                     <div class="p-3 bg-light rounded shadow-sm">
-                        <small class="text-muted d-block text-uppercase" style="font-size: 0.65rem; letter-spacing: 1px;">Líquido</small>
+                        <small class="text-muted d-block text-uppercase" style="font-size: .75rem; letter-spacing: 1px;">Líquido</small>
                         <strong class="text-ouro" style="font-size: 1.2rem;">R$ ${totalLiquido.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong>
                     </div>
                 </div>

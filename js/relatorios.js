@@ -139,11 +139,70 @@ async function carregarRelatorioPacientes() {
 }
 
 async function gerarRelatorios() {
+    if (document.getElementById('relatorioTipo')?.value === 'repasse') {
+        await carregarRepasse();
+        return;
+    }
     await carregarRelatorioAtendimentos();
     await carregarRelatorioFinanceiro();
     await carregarRelatorioPacientes();
     mostrarToast('Relatórios gerados com sucesso');
 }
+
+// ---------- Repasse por psicóloga ----------
+let repasseAtual = null;
+
+async function carregarRepasse() {
+    const mes = document.getElementById('relatorioMes')?.value || hojeISO().slice(0, 7);
+    const pctEl = document.getElementById('repassePercentual');
+    const pct = Math.max(0, Math.min(100, parseFloat(pctEl.value) || 0));
+    try { localStorage.setItem('guanais_repasse_pct', String(pct)); } catch (e) { /* sem storage */ }
+    const faltas = document.getElementById('repasseFaltas').checked ? 1 : 0;
+    const tbody = document.getElementById('repasseTbody');
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-3">Calculando...</td></tr>';
+    try {
+        const result = await apiRequest(`indicadores.php?tipo=repasse&mes=${mes}&percentual=${pct}&incluir_faltas=${faltas}`);
+        repasseAtual = result.data;
+        const r = result.data;
+        const linhas = r.psicologas.map(g => `<tr>
+            <td>${g.psicologa_nome}${g.sem_valor ? `<small class="d-block text-warning">${g.sem_valor} sessão(ões) sem pacote com valor</small>` : ''}</td>
+            <td class="text-center">${g.pacientes}</td>
+            <td class="text-center">${g.realizadas}</td>
+            <td class="text-center">${g.faltas}</td>
+            <td class="text-end">${moedaBR(g.valor_bruto)}</td>
+            <td class="text-end fw-semibold">${moedaBR(g.repasse)}</td>
+            <td class="text-end">${moedaBR(g.clinica)}</td>
+        </tr>`).join('');
+        const t = r.totais;
+        tbody.innerHTML = linhas
+            ? linhas + `<tr class="fw-bold"><td>Total</td><td></td><td class="text-center">${t.realizadas}</td><td class="text-center">${t.faltas}</td>
+                <td class="text-end">${moedaBR(t.valor_bruto)}</td><td class="text-end">${moedaBR(t.repasse)}</td><td class="text-end">${moedaBR(t.valor_bruto - t.repasse)}</td></tr>`
+            : `<tr><td colspan="7" class="text-center text-muted py-4">Nenhuma sessão realizada em ${mes.split('-').reverse().join('/')}</td></tr>`;
+    } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-3">Não foi possível calcular o repasse.</td></tr>';
+    }
+}
+
+function exportarRepasseCSV() {
+    if (!repasseAtual || !repasseAtual.psicologas.length) { mostrarToast('Gere o repasse antes de exportar', 'warning'); return; }
+    const num = v => String(Number(v || 0).toFixed(2)).replace('.', ',');
+    const cab = ['Psicóloga', 'Pacientes', 'Sessões realizadas', 'Faltas', 'Valor das sessões', `Repasse (${repasseAtual.percentual}%)`, 'Clínica'];
+    const linhas = repasseAtual.psicologas.map(g => [textoPlano(g.psicologa_nome), g.pacientes, g.realizadas, g.faltas, num(g.valor_bruto), num(g.repasse), num(g.clinica)]);
+    const csv = '﻿' + [cab, ...linhas].map(l => l.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    link.download = `repasse_${repasseAtual.mes}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    try {
+        const salvo = localStorage.getItem('guanais_repasse_pct');
+        if (salvo !== null && document.getElementById('repassePercentual')) document.getElementById('repassePercentual').value = salvo;
+    } catch (e) { /* sem storage */ }
+});
 
 async function renderProntuarioLista() {
     const normalizar = (txt) => (txt || '')
@@ -236,9 +295,9 @@ async function carregarProntuarioNoModulo(id) {
 
         const aten = result.data.atendimento;
         document.getElementById('prontuarioAtendimentoId').value = id;
-        document.getElementById('prontuarioPaciente').value = aten.paciente_nome || '';
+        document.getElementById('prontuarioPaciente').value = textoPlano(aten.paciente_nome);
         document.getElementById('prontuarioData').value = aten.data_atendimento || '';
-        document.getElementById('prontuarioEvolucao').value = aten.evolucao || '';
+        document.getElementById('prontuarioEvolucao').value = textoPlano(aten.evolucao);
         renderProntuarioLista();
     } catch (error) {
         console.error(error);
@@ -260,6 +319,8 @@ function aplicarFiltroTipoRelatorio() {
     visivel(blocoAtend, tipo === 'todos' || tipo === 'atendimentos');
     visivel(blocoFin, tipo === 'todos' || tipo === 'financeiro');
     visivel(blocoPac, tipo === 'todos' || tipo === 'pacientes');
+    visivel(document.getElementById('blocoRelRepasse'), tipo === 'repasse');
+    if (tipo === 'repasse') carregarRepasse();
 }
 
 function exportarRelatorioExcel() {
@@ -273,10 +334,10 @@ function exportarRelatorioExcel() {
             Data: a.data_atendimento,
             Pacote: a.tipo_pacote,
             Status: a.status,
-            Unidade: a.unidade,
-            Evolucao: a.evolucao || ''
+            Unidade: a.unidade
+            // Evolução clínica não é exportada em massa (LGPD); consulte pelo prontuário
         }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dadosAt), 'Atendimentos');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(planificarLinhas(dadosAt)), 'Atendimentos');
     }
 
     if (tipo === 'todos' || tipo === 'financeiro') {
@@ -290,7 +351,7 @@ function exportarRelatorioExcel() {
             Liquido: f.receita_disponivel,
             Forma: f.forma_pagamento
         }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dadosFin), 'Financeiro');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(planificarLinhas(dadosFin)), 'Financeiro');
     }
 
     if (tipo === 'todos' || tipo === 'pacientes') {
@@ -301,7 +362,7 @@ function exportarRelatorioExcel() {
             Email: p.email || '',
             Ativo: p.ativo ? 'Sim' : 'Não'
         }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dadosPac), 'Pacientes');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(planificarLinhas(dadosPac)), 'Pacientes');
     }
 
     if (!wb.SheetNames.length) {
@@ -386,7 +447,7 @@ function exportarRelatorio(tipo) {
     dadosExport.forEach(d => {
         csv += Object.values(d).map(v => {
             if (v === null || v === undefined) return '""';
-            let str = String(v).replace(/"/g, '""'); // Escapar aspas
+            let str = textoPlano(v).replace(/"/g, '""'); // texto plano (sem &amp;) e aspas escapadas
             return `"${str}"`;
         }).join(';') + '\n';
     });

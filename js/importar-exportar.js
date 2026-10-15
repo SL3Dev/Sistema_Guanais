@@ -45,7 +45,7 @@ async function exportarExcel() {
             'Unidade': a.unidade,
             'Observação': a.observacoes || ''
         }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(agendaData), 'Agenda');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(planificarLinhas(agendaData)), 'Agenda');
     }
     
     // 2. Aba de Pacientes
@@ -62,7 +62,7 @@ async function exportarExcel() {
             'Tel Responsável': p.responsavel_telefone || '',
             'Ativo': p.ativo ? 'Sim' : 'Não'
         }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(pacientesData), 'Pacientes');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(planificarLinhas(pacientesData)), 'Pacientes');
     }
     
     // 3. Aba Financeiro
@@ -80,7 +80,7 @@ async function exportarExcel() {
             'NF Emitida': f.nf_emitida == 1 ? 'Sim' : 'Não',
             'Observação': f.observacoes || ''
         }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(financeiroData), 'Financeiro');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(planificarLinhas(financeiroData)), 'Financeiro');
     }
     
     // 4. Aba Despesas
@@ -95,7 +95,7 @@ async function exportarExcel() {
             'Dia Vencimento': d.dia_vencimento || '',
             'Data Início': d.data_inicio || ''
         }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(despesasData), 'Despesas');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(planificarLinhas(despesasData)), 'Despesas');
     }
     
     // Gerar o arquivo
@@ -373,6 +373,7 @@ let auditLogPaginaAtual = 1;
 function badgeClasseAcaoAuditoria(acao) {
     if (acao === 'criar') return 'badge-success';
     if (acao === 'excluir') return 'badge-danger';
+    if (acao === 'visualizar') return 'badge-info';
     return 'badge-warning'; // editar
 }
 

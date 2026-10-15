@@ -17,6 +17,41 @@ ensureSchemaPacotesStatus($db);
 switch ($method) {
     case 'GET':
         requirePermission('pacientes', 'visualizar');
+
+        // Dados para o recibo do pacote (pagamentos recebidos)
+        if (isset($_GET['recibo'])) {
+            $stmt = $db->prepare("SELECT pa.*, p.nome AS paciente_nome, p.cpf AS paciente_cpf, p.responsavel_nome
+                                  FROM pacotes pa JOIN pacientes p ON p.id = pa.paciente_id WHERE pa.id = ?");
+            $stmt->execute([$_GET['recibo']]);
+            $pacote = $stmt->fetch();
+            if (!$pacote) errorResponse('Pacote não encontrado', 404);
+
+            $stmt = $db->prepare("SELECT id, data, valor, forma_pagamento, clinica FROM financeiro WHERE pacote_id = ? ORDER BY data, criado_em");
+            $stmt->execute([$pacote['id']]);
+            $pagamentos = $stmt->fetchAll();
+            foreach ($pagamentos as &$pg) {
+                $pg['valor'] = floatval($pg['valor']);
+                $pg['data'] = formatDateToBR($pg['data']);
+            }
+            unset($pg);
+
+            $cfg = [];
+            foreach ($db->query("SELECT chave, valor FROM configuracoes WHERE chave IN ('nome_sistema','recibo_cnpj','recibo_endereco','recibo_responsavel')")->fetchAll() as $c) {
+                $cfg[$c['chave']] = $c['valor'];
+            }
+
+            $pacote['valor_total'] = floatval($pacote['valor_total']);
+            $pacote['data_inicio'] = formatDateToBR($pacote['data_inicio']);
+            $pacote['data_fim'] = formatDateToBR($pacote['data_fim']);
+            registrarLogAuditoria('pacotes', 'visualizar', $pacote['id'], 'Recibo do pacote — ' . $pacote['paciente_nome']);
+            successResponse([
+                'pacote' => $pacote,
+                'pagamentos' => $pagamentos,
+                'clinica' => $cfg,
+                'emitido_em' => date('d/m/Y H:i')
+            ] + resumoPagamentoPacote($db, $pacote), 'Recibo');
+        }
+
         // Listar pacotes por paciente ou todos
         try {
             $pacienteId = isset($_GET['paciente_id']) ? $_GET['paciente_id'] : null;
@@ -47,7 +82,7 @@ switch ($method) {
                 $pacote['valor_total'] = floatval($pacote['valor_total']);
 
                 // Acompanhamento: realizadas, faltas, agendadas e restantes
-                $pacote = array_merge($pacote, calcularAcompanhamentoPacote($db, $pacote));
+                $pacote = array_merge($pacote, calcularAcompanhamentoPacote($db, $pacote), resumoPagamentoPacote($db, $pacote));
 
                 // Definir status detalhado
                 if ($pacote['status'] === 'Ativo') {
@@ -69,10 +104,38 @@ switch ($method) {
         break;
         
     case 'POST':
-        requirePermission('pacientes', 'criar');
-        // Criar novo pacote
         $input = getJsonInput();
         if (empty($input)) $input = $_POST;
+
+        // Registrar um pagamento (total ou parcial) do pacote → lançamento no financeiro
+        if (($input['acao'] ?? '') === 'pagamento') {
+            requirePermission('financeiro', 'criar');
+            $stmt = $db->prepare("SELECT * FROM pacotes WHERE id = ?");
+            $stmt->execute([$input['pacote_id'] ?? '']);
+            $pacote = $stmt->fetch();
+            if (!$pacote) errorResponse('Pacote não encontrado', 404);
+
+            $valor = round(floatval($input['valor'] ?? 0), 2);
+            $antes = resumoPagamentoPacote($db, $pacote);
+            if ($valor <= 0) errorResponse('Informe o valor recebido', 400);
+            if ($valor > $antes['saldo_pagamento'] + 0.009) {
+                errorResponse('O valor é maior que o saldo do pacote (R$ ' . number_format($antes['saldo_pagamento'], 2, ',', '.') . ')', 400);
+            }
+            $dataPag = !empty($input['data']) ? formatDateToISO($input['data']) : date('Y-m-d');
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dataPag)) errorResponse('Data inválida', 400);
+
+            try {
+                $finId = lancarReceitaPacote($db, $pacote['paciente_id'], $pacote, $input['unidade'] ?? null, $valor,
+                    $input['forma_pagamento'] ?? null, $dataPag, 'Pagamento do pacote ' . $pacote['tipo_pacote']);
+            } catch (PDOException $e) {
+                errorResponse('Erro ao registrar pagamento', 500);
+            }
+            registrarLogAuditoria('financeiro', 'criar', $finId, 'Pagamento do pacote ' . $pacote['id'] . ': R$ ' . number_format($valor, 2, ',', '.'));
+            successResponse(['financeiro_id' => $finId] + resumoPagamentoPacote($db, $pacote), 'Pagamento registrado');
+        }
+
+        requirePermission('pacientes', 'criar');
+        // Criar novo pacote
         
         // Validações
         $errors = [];
@@ -87,7 +150,7 @@ switch ($method) {
         
         try {
             // Gerar ID
-            $id = 'pac_' . time() . '_' . substr(md5(uniqid()), 0, 6);
+            $id = 'pac_' . time() . '_' . bin2hex(random_bytes(2)) /* 19 caracteres: a coluna id é VARCHAR(20) */;
             
             // Calcular data de fim (aproximada)
             $dataInicio = new DateTime(formatDateToISO($input['data_inicio']));

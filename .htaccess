@@ -1,6 +1,16 @@
 # Espaço Guanais - regras de segurança (Apache 2.4 / XAMPP)
 Options -Indexes
 
+# HTTPS obrigatório para quem acessa pela rede (senhas e dados de pacientes criptografados).
+# O próprio computador (localhost) continua em HTTP para o iniciador funcionar.
+# Certificado: rode configurar_https.ps1 (ver docs/SEGURANCA.md).
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTPS} off
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$ [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=302,L]
+</IfModule>
+
 # Arquivos de teste, demo, instalação e scripts locais: nunca acessíveis pela web.
 # Continuam funcionando pelo terminal (php arquivo.php).
 <FilesMatch "^(testador_completo|test_sistema|seed_demo)\.php$|^copia\.html$|^install\.php$|^manutencao-local\.php$|^update_db\.php$">
@@ -20,4 +30,4 @@ Options -Indexes
 </Files>
 
 # Pastas internas
-RedirectMatch 404 ^/[^/]*/?(\.git|sql|docs|output|Guanais-todas-as-imagens)(/|$)
+RedirectMatch 404 ^/[^/]*/?(\.git|sql|docs|tests|ferramentas|output|Guanais-todas-as-imagens)(/|$)

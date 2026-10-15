@@ -87,8 +87,8 @@ switch ($method) {
                     $stmt = $db->prepare("UPDATE configuracoes SET valor = ? WHERE chave = ?");
                     $stmt->execute([$dbValue, $chave]);
                 } else {
-                    $stmt = $db->prepare("INSERT INTO configuracoes (id, chave, valor, tipo) VALUES (?, ?, ?, 'arquivo')");
-                    $stmt->execute([generateId('CFG'), $chave, $dbValue]);
+                    $stmt = $db->prepare("INSERT INTO configuracoes (chave, valor, tipo) VALUES (?, ?, 'arquivo')");
+                    $stmt->execute([$chave, $dbValue]);
                 }
 
                 registrarLogAuditoria('configuracoes', 'editar', $chave, 'Logo atualizada');
@@ -113,12 +113,10 @@ switch ($method) {
         }
         
         try {
-            $id = generateId('CFG');
             $tipo = isset($input['tipo']) ? $input['tipo'] : 'texto';
-            
-            $stmt = $db->prepare("INSERT INTO configuracoes (id, chave, valor, tipo, descricao) VALUES (?, ?, ?, ?, ?)");
+
+            $stmt = $db->prepare("INSERT INTO configuracoes (chave, valor, tipo, descricao) VALUES (?, ?, ?, ?)");
             $result = $stmt->execute([
-                $id,
                 sanitize($input['chave']),
                 sanitize($input['valor']),
                 $tipo,
@@ -126,6 +124,7 @@ switch ($method) {
             ]);
             
             if ($result) {
+                $id = $db->lastInsertId();
                 $stmt = $db->prepare("SELECT * FROM configuracoes WHERE id = ?");
                 $stmt->execute([$id]);
                 $config = $stmt->fetch();
@@ -157,8 +156,9 @@ switch ($method) {
             $stmt->execute([$input['chave']]);
             if (!$stmt->fetch()) {
                 $tipoConfig = (strpos($input['chave'], 'logo_') === 0) ? 'arquivo' : 'texto';
-                $stmt = $db->prepare("INSERT INTO configuracoes (id, chave, valor, tipo) VALUES (?, ?, ?, ?)");
-                $stmt->execute([generateId('CFG'), $input['chave'], $input['valor'], $tipoConfig]);
+                // id é AUTO_INCREMENT (antes enviava um texto "CFG..." e a inserção falhava)
+                $stmt = $db->prepare("INSERT INTO configuracoes (chave, valor, tipo) VALUES (?, ?, ?)");
+                $stmt->execute([$input['chave'], $input['valor'], $tipoConfig]);
             }
 
             $stmt = $db->prepare("UPDATE configuracoes SET valor = ? WHERE chave = ?");

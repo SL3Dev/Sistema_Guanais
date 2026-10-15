@@ -10,7 +10,7 @@
 /* ====================== CSS VARIABLES ====================== */
 :root {
     /* Colors - Sálvia Acolhedora */
-    --verde:       #638677;
+    --verde:       #567568; /* era #638677: texto branco ficava 4,0:1 (mínimo WCAG AA 4,5:1) */
     --verde-escuro:#4F6D60;
     --verde-pale:  #E7EEE9;
     --ouro:        #C08A5C;
@@ -18,7 +18,8 @@
     --ouro-pale:   #F3E4D8;
     --crema:       #F6F5F0;
     --cinza-txt:   #243C35;
-    --cinza-muted: #6B7A72;
+    --cinza-muted: #64716A; /* era #6B7A72: abaixo de 4,5:1 sobre fundos claros */
+    --ouro-texto:  #835E3F; /* dourado para TEXTO: o --ouro (#C08A5C) só serve para fundos e detalhes */
     --branco:      #ffffff;
     --color-warning: #C08A5C;
 
@@ -277,7 +278,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-body); font-weight: 600; }
 
 /* ====================== UTILITIES ====================== */
 .text-verde  { color: var(--verde) !important; }
-.text-ouro   { color: var(--ouro)  !important; }
+.text-ouro   { color: var(--ouro-texto, var(--ouro)) !important; }
 .bg-verde    { background: var(--verde) !important; }
 .bg-falta    { background: #ffeaea !important; }
 .bg-excecao  { background: #fff8e6 !important; }
@@ -440,7 +441,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-body); font-weight: 600; }
 }
 
 .command-palette-input-wrap kbd {
-    font-size: .7rem;
+    font-size: .75rem;
     padding: 2px 6px;
     border-radius: 4px;
     background: var(--crema);
@@ -455,7 +456,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-body); font-weight: 600; }
 }
 
 .command-palette-group-label {
-    font-size: .7rem;
+    font-size: .75rem;
     text-transform: uppercase;
     letter-spacing: .5px;
     color: var(--cinza-muted);
@@ -599,7 +600,7 @@ body.dark #agendaCalendario .fc-daygrid-day-number {
     box-shadow: 0 0 0 2px var(--tl-dot, var(--cinza-muted));
 }
 .timeline-item .tl-data {
-    font-size: .7rem;
+    font-size: .75rem;
     color: var(--cinza-muted);
     text-transform: uppercase;
     letter-spacing: .5px;
@@ -689,7 +690,7 @@ body.dark #agendaCalendario .fc-daygrid-day-number {
     background: var(--verde-pale);
 }
 .agenda-alerta-item .badge-alerta {
-    font-size: .68rem;
+    font-size: .75rem;
     font-weight: 700;
     padding: 2px 8px;
     border-radius: 999px;
@@ -697,7 +698,7 @@ body.dark #agendaCalendario .fc-daygrid-day-number {
     white-space: nowrap;
 }
 .badge-alerta.falta { background: #DC2626; }
-.badge-alerta.excecao { background: var(--color-warning); }
+.badge-alerta.excecao { background: var(--ouro-texto, var(--color-warning)); }
 .agenda-alertas-ok {
     color: var(--cinza-muted);
     font-size: .85rem;
@@ -758,7 +759,7 @@ body.dark #agendaCalendario .fc-daygrid-day-number {
     color: var(--cinza-txt);
 }
 .dash-preview-item .dpi-linha2 {
-    font-size: .74rem;
+    font-size: .75rem;
     color: var(--cinza-muted);
 }
 .dash-preview-vazio {
@@ -775,7 +776,7 @@ body.dark #agendaCalendario .fc-daygrid-day-number {
     font-size: .85rem;
     color: var(--cinza-txt);
 }
-.dash-preview-status-linha .badge-custom { font-size: .7rem; }
+.dash-preview-status-linha .badge-custom { font-size: .75rem; }
 
 /* ====================== LOGIN SCREEN ====================== */
 .login-container {
@@ -906,7 +907,7 @@ body.dark #agendaCalendario .fc-daygrid-day-number {
 .paciente-highlight-label {
     text-transform: uppercase;
     letter-spacing: .6px;
-    font-size: .68rem;
+    font-size: .75rem;
     color: #5c7d72;
 }
 
@@ -987,7 +988,7 @@ body.dark .psicologa-card {
 }
 
 #loggedUserName { color: #f8fbff; font-size: .86rem; line-height: 1.1; }
-#loggedUserRole { color: #cfe1da !important; font-size: .72rem; }
+#loggedUserRole { color: #cfe1da !important; font-size: .75rem; }
 
 #dashboard .welcome-header h2,
 #dashboard .welcome-header p,
@@ -1492,7 +1493,7 @@ body.dark .financeiro-resumo .p-2.rounded {
     justify-content: center;
     background: var(--ouro);
     color: #fff;
-    font-size: .65rem;
+    font-size: .75rem;
     font-weight: 700;
     border-radius: 999px;
     line-height: 1;
@@ -1579,7 +1580,7 @@ body.dark .financeiro-resumo .p-2.rounded {
 }
 
 .page-header-eyebrow {
-    font-size: .72rem;
+    font-size: .75rem;
     font-weight: 700;
     letter-spacing: .8px;
     text-transform: uppercase;
@@ -1607,15 +1608,15 @@ body.dark .financeiro-resumo .p-2.rounded {
     gap: 4px;
     padding: 4px 10px;
     border-radius: 999px;
-    font-size: .72rem;
+    font-size: .75rem;
     font-weight: 700;
     white-space: nowrap;
 }
 
 .badge-success { background: rgba(79, 109, 96, .14); color: #4F6D60; }
-.badge-danger  { background: rgba(193, 85, 74, .14); color: #C1554A; }
-.badge-warning { background: rgba(192, 138, 92, .16); color: #C08A5C; }
-.badge-info    { background: rgba(91, 138, 154, .14); color: #5B8A9A; }
+.badge-danger  { background: rgba(193, 85, 74, .14); color: #AA4B41; }
+.badge-warning { background: rgba(192, 138, 92, .16); color: #886241; }
+.badge-info    { background: rgba(91, 138, 154, .14); color: #4A707D; }
 
 body.dark .badge-success { background: rgba(79, 109, 96, .28); color: #9FD4B4; }
 body.dark .badge-danger  { background: rgba(193, 85, 74, .28); color: #F0A79C; }
@@ -1630,7 +1631,7 @@ body.dark .badge-info    { background: rgba(91, 138, 154, .28); color: #A9D3DE; 
     width: 30px;
     height: 30px;
     border-radius: 50%;
-    font-size: .72rem;
+    font-size: .75rem;
     font-weight: 700;
     flex-shrink: 0;
 }
@@ -1674,10 +1675,19 @@ body.dark .badge-info    { background: rgba(91, 138, 154, .28); color: #A9D3DE; 
 }
 
 @media (max-width: 992px) {
-    #appScreen .container-fluid {
+    /* .sidebar-expanded (preferência salva no computador) não pode valer no celular:
+       antes ela vencia esta regra e o conteúdo ficava espremido em 220px */
+    #appScreen .container-fluid,
+    #appScreen.sidebar-expanded .container-fluid {
         grid-template-columns: 1fr;
         grid-template-rows: minmax(0, 1fr) 64px;
     }
+    #appScreen.sidebar-expanded #mainTab .nav-link {
+        width: auto;
+        justify-content: center;
+        padding: 0 12px;
+    }
+    #appScreen.sidebar-expanded #mainTab .nav-link .nav-label { display: none; }
 
     #mainTab {
         order: 2;
@@ -1701,4 +1711,82 @@ body.dark .badge-info    { background: rgba(91, 138, 154, .28); color: #A9D3DE; 
     #mainTab .nav-link { flex: 0 0 auto; }
 
     #mainTabContent { order: 1; }
+}
+/* ====================== ACESSIBILIDADE (revisão UI/UX) ====================== */
+/* Atalho "Pular para o conteúdo": invisível até receber foco pelo Tab */
+.skip-link {
+    position: absolute;
+    left: 12px;
+    top: -60px;
+    z-index: 10000;
+    background: var(--verde-escuro);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+    text-decoration: none;
+    transition: top .15s ease;
+}
+.skip-link:focus { top: 12px; color: #fff; }
+#mainTabContent:focus { outline: none; }
+
+/* Foco visível para quem navega pelo teclado (sem afetar o clique do mouse) */
+a:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+.nav-link:focus-visible,
+[role="button"]:focus-visible,
+.form-check-input:focus-visible,
+.dash-card-clicavel:focus-visible,
+.agenda-alerta-item:focus-visible,
+.timeline-item:focus-visible {
+    outline: 3px solid var(--ouro-texto, #835E3F);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+.form-control:focus-visible, .form-select:focus-visible {
+    border-color: var(--verde-escuro);
+    box-shadow: 0 0 0 3px rgba(86, 117, 104, .35);
+}
+
+/* Telas de toque (celular/tablet): área mínima de 44px nos controles */
+@media (pointer: coarse) {
+    .btn, .btn-sm, .nav-link, .form-select, .form-control, .page-link {
+        min-height: 44px;
+    }
+    .btn-sm { min-width: 44px; }
+    .form-check-input { width: 1.4em; height: 1.4em; }
+    table .btn-sm { padding: .45rem .6rem; }
+}
+
+/* Respeita quem pediu menos animação no sistema operacional */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+body.dark { --ouro-texto: #E7C29C; }
+
+/* Textos auxiliares dos cards nunca abaixo de 12px */
+.dash-card small { font-size: .75rem; }
+
+/* Visão geral do paciente no celular: nome em linha própria, controles abaixo */
+@media (max-width: 576px) {
+    .paciente-highlight-head { flex-wrap: wrap; gap: 8px; }
+    .paciente-highlight-head > div:first-child { flex: 1 1 100%; }
+    .paciente-highlight-head > div:last-child { flex: 1 1 100%; justify-content: flex-start; }
+    #pacienteHighlightStatus { flex: 1 1 auto; }
+}
+
+/* Cards do dashboard em 2 colunas no celular: rótulos e valores cabem no card */
+@media (max-width: 576px) {
+    .dash-card { padding: 14px; }
+    .dash-card .dash-label { letter-spacing: .2px; overflow-wrap: break-word; }
+    .dash-card .dash-card-chevron { display: none; }
+    .dash-card .dash-value { font-size: 1.45rem !important; overflow-wrap: anywhere; }
+    .dash-card .dash-card-head { flex-direction: column; align-items: flex-start; gap: 6px; }
 }
