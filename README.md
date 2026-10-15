@@ -21,6 +21,24 @@ Sistema web para gestão de clínica de psicologia, com foco em controle de paci
 
 ## Instalação
 
+### Windows: abrir a copia atual ou zerar uma vez
+
+Leve **a pasta completa e atualizada** para a outra máquina, com o XAMPP instalado em `C:\xampp`. Não apague o `htdocs`: ele não contém os dados do MySQL e pode conter outros sistemas.
+
+1. Execute `Iniciar_Sistema_Guanais.bat` dentro da pasta que você levou.
+2. Escolha **2** para começar com o banco vazio nessa máquina e digite **ZERAR**. Feche antes as outras abas e interrompa o uso do sistema por outros usuários.
+3. O iniciador salva o banco existente e os arquivos instalados em `C:\xampp\backups\Sistema_Guanais\antes-limpeza-...`. Se o backup falhar, a limpeza é cancelada.
+4. Ele copia o código atual para o XAMPP, verifica o endereço servido, recria o banco `espaco_guanais` e abre o sistema limpando o cache do Guanais nesse navegador. O acesso inicial é **admin / 0301**; altere a senha.
+5. Nas próximas aberturas escolha **1** (ou pressione Enter) para manter os novos cadastros. A limpeza nunca se repete automaticamente.
+
+`instalador.bat` abre diretamente esse mesmo fluxo de limpeza com confirmação. Agora ele requer a pasta completa; não baixa uma versão diferente da internet. Pode ser executado de dentro da pasta instalada sem apagar os próprios arquivos.
+
+O fluxo automático atende à configuração padrão: MySQL local na porta 3306, usuário root sem senha e Apache na porta 80. Configurações de banco personalizadas são recusadas. Para XAMPP em outro caminho, execute `powershell -NoProfile -ExecutionPolicy Bypass -File .\iniciar-guanais.ps1 -XamppDir D:\xampp`.
+
+O reset limpa os registros do banco, incluindo usuários, e invalida as sessões anteriores. Arquivos antigos de anexos permanecem no disco, sem vínculo com os novos cadastros; o procedimento não é uma eliminação definitiva desses arquivos nem dos backups. A limpeza de cache e rascunhos ocorre no navegador aberto pelo iniciador; em outros navegadores, limpe os dados do site caso necessário. Os demais bancos do MySQL são preservados.
+
+Para recuperar o banco anterior, interrompa o uso do sistema e importe `banco.sql` do backup no phpMyAdmin. A pasta `arquivos` guarda a cópia anterior do sistema, inclusive seus anexos. Guarde esse backup em local protegido.
+
 ### 1. Configuração do Servidor
 
 #### XAMPP (Windows/Linux)

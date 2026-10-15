@@ -1,0 +1,23 @@
+# Espaço Guanais - regras de segurança (Apache 2.4 / XAMPP)
+Options -Indexes
+
+# Arquivos de teste, demo, instalação e scripts locais: nunca acessíveis pela web.
+# Continuam funcionando pelo terminal (php arquivo.php).
+<FilesMatch "^(testador_completo|test_sistema|seed_demo)\.php$|^copia\.html$|^install\.php$|^manutencao-local\.php$|^update_db\.php$">
+    Require all denied
+</FilesMatch>
+
+# Credenciais e arquivos internos
+<FilesMatch "^(config\.local\.php|mysql_backup\.cnf|backup\.local\.json|backup_lib\.php|backup_agendado\.php|\.installation-id)$">
+    Require all denied
+</FilesMatch>
+<FilesMatch "\.(sql|bat|ps1|txt|zip|md|cnf|log|bak)$">
+    Require all denied
+</FilesMatch>
+# Exceção: o iniciador (iniciar-guanais.ps1) lê este arquivo pela web para confirmar o Apache
+<Files ".guanais-start-id.txt">
+    Require all granted
+</Files>
+
+# Pastas internas
+RedirectMatch 404 ^/[^/]*/?(\.git|sql|docs|output|Guanais-todas-as-imagens)(/|$)

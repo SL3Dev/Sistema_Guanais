@@ -40,8 +40,54 @@ function gerarProximoIdPaciente($db) {
     return strval($max + 1);
 }
 
+// Pacote ativo mais recente do paciente, já com o acompanhamento de sessões
+function buscarPacoteAtivo($db, $pacienteId) {
+    try {
+        $stmt = $db->prepare("SELECT * FROM pacotes WHERE paciente_id = ? AND status = 'Ativo' ORDER BY data_inicio DESC, criado_em DESC LIMIT 1");
+        $stmt->execute([$pacienteId]);
+        $pacote = $stmt->fetch();
+    } catch (PDOException $e) {
+        return null;
+    }
+    if (!$pacote) return null;
+
+    $pacote = array_merge($pacote, calcularAcompanhamentoPacote($db, $pacote));
+    $pacote['valor_total'] = floatval($pacote['valor_total']);
+    $pacote['data_inicio'] = formatDateToBR($pacote['data_inicio']);
+    $pacote['data_fim'] = formatDateToBR($pacote['data_fim']);
+    $pacote['vencido'] = !empty($pacote['data_fim']) && formatDateToISO($pacote['data_fim']) < date('Y-m-d');
+    return $pacote;
+}
+
+// Cria um pacote a partir dos dados enviados junto com o cadastro do paciente
+function criarPacoteParaPaciente($db, $pacienteId, $dados) {
+    $tipo = in_array($dados['tipo_pacote'] ?? '', ['Quinzenal', 'Mensal', 'Avulso']) ? $dados['tipo_pacote'] : 'Avulso';
+    $inicio = formatDateToISO(!empty($dados['data_inicio']) ? $dados['data_inicio'] : date('Y-m-d'));
+    $dataFim = new DateTime($inicio);
+    if ($tipo === 'Mensal') $dataFim->modify('+1 month');
+    elseif ($tipo === 'Quinzenal') $dataFim->modify('+15 days');
+    $totalSessoes = !empty($dados['total_sessoes']) ? max(1, intval($dados['total_sessoes'])) : sessoesPadraoPorTipo($tipo);
+    $formas = ['Pix', 'Dinheiro', 'Cartão Crédito', 'Cartão Débito'];
+
+    $id = 'pac_' . time() . '_' . substr(md5(uniqid()), 0, 6);
+    $stmt = $db->prepare("INSERT INTO pacotes (id, paciente_id, tipo_pacote, data_inicio, data_fim, total_sessoes, valor_total, forma_pagamento, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Ativo')");
+    $stmt->execute([
+        $id, $pacienteId, $tipo, $inicio, $dataFim->format('Y-m-d'), $totalSessoes,
+        floatval($dados['valor_total'] ?? 0),
+        in_array($dados['forma_pagamento'] ?? '', $formas) ? $dados['forma_pagamento'] : 'Pix'
+    ]);
+    // Log de auditoria fica a cargo de quem chama, fora da transação
+    // (ensureLogAuditoriaTable faz DDL, que causa commit implícito no MySQL)
+    return $id;
+}
+
+function normalizarStatusPaciente($status) {
+    return in_array($status, STATUS_PACIENTE, true) ? $status : 'Ativo';
+}
+
 $method = getRequestMethod();
 $db = Database::getInstance()->getConnection();
+ensureSchemaPacotesStatus($db);
 
 switch ($method) {
     case 'GET':
@@ -66,48 +112,23 @@ switch ($method) {
                     $paciente['total_atendimentos'] = 0;
                     $paciente['total_faltas'] = 0;
                     
-                    // Buscar pacote ativo mais recente (fallback seguro caso tabela/coluna não exista)
-                    $pacote = null;
+                    // Pacote ativo com acompanhamento de sessões
+                    $paciente['pacote'] = buscarPacoteAtivo($db, $_GET['id']);
+
+                    // Sessões recentes (sem evolução clínica) para a visão geral
                     try {
-                        $stmt = $db->prepare("SELECT * FROM pacotes WHERE paciente_id = ? AND status = 'Ativo' ORDER BY data_inicio DESC LIMIT 1");
+                        $stmt = $db->prepare("SELECT id_atendimento, data_atendimento, TIME_FORMAT(hora_atendimento, '%H:%i') AS hora_atendimento, status, unidade, tipo_pacote FROM atendimentos WHERE paciente_id = ? ORDER BY data_atendimento DESC, hora_atendimento DESC, id_atendimento DESC LIMIT 8");
                         $stmt->execute([$_GET['id']]);
-                        $pacote = $stmt->fetch();
+                        $sessoes = $stmt->fetchAll();
+                        foreach ($sessoes as &$s) {
+                            $s['data_atendimento'] = formatDateToBR($s['data_atendimento']);
+                        }
+                        unset($s);
+                        $paciente['sessoes_recentes'] = $sessoes;
                     } catch (PDOException $e) {
-                        $pacote = null;
+                        $paciente['sessoes_recentes'] = [];
                     }
-                    
-                    if ($pacote) {
-                        // Converter data ISO para BR se necessário
-                        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $pacote['data_inicio'])) {
-                            $pacote['data_inicio'] = formatDateToBR($pacote['data_inicio']);
-                        }
-                        if ($pacote['data_fim'] && preg_match('/^\d{4}-\d{2}-\d{2}$/', $pacote['data_fim'])) {
-                            $pacote['data_fim'] = formatDateToBR($pacote['data_fim']);
-                        }
-                        
-                        // Calcular sessões realizadas no pacote atual
-                        try {
-                            $stmt = $db->prepare("SELECT COUNT(*) as total FROM atendimentos WHERE paciente_id = ? AND data_atendimento >= ? AND status = 'Confirmado'");
-                            $stmt->execute([$_GET['id'], formatDateToISO($pacote['data_inicio'])]);
-                            $sessoes = $stmt->fetch();
-                            $pacote['sessoes_realizadas'] = intval($sessoes['total']);
-                        } catch (PDOException $e) {
-                            $pacote['sessoes_realizadas'] = 0;
-                        }
-                        
-                        // Calcular sessões estimadas e restantes
-                        if ($pacote['tipo_pacote'] === 'Mensal') {
-                            $pacote['sessoes_estimadas'] = 4;
-                        } elseif ($pacote['tipo_pacote'] === 'Quinzenal') {
-                            $pacote['sessoes_estimadas'] = 2;
-                        } else {
-                            $pacote['sessoes_estimadas'] = 1;
-                        }
-                        $pacote['sessoes_restantes'] = max(0, $pacote['sessoes_estimadas'] - $pacote['sessoes_realizadas']);
-                        
-                        $paciente['pacote'] = $pacote;
-                    }
-                    
+
                     // Contar total de atendimentos (independente do pacote)
                     $stmt = $db->prepare("SELECT COUNT(*) as total FROM atendimentos WHERE paciente_id = ? AND status = 'Confirmado'");
                     $stmt->execute([$_GET['id']]);
@@ -158,11 +179,21 @@ switch ($method) {
                     $pacientes = selectPacienteComPsicologa($db, "WHERE p.ativo = 1 ORDER BY p.nome ASC", [], false);
                 }
                 
-                // Formatar dados
+                // Formatar dados + resumo do pacote ativo para a listagem
                 foreach ($pacientes as &$paciente) {
                     $paciente['data_nascimento'] = formatDateToBR($paciente['data_nascimento']);
+                    $paciente['status'] = $paciente['status'] ?? 'Ativo';
+                    $pac = buscarPacoteAtivo($db, $paciente['id']);
+                    $paciente['pacote_resumo'] = $pac ? [
+                        'tipo_pacote' => $pac['tipo_pacote'],
+                        'sessoes_consumidas' => $pac['sessoes_consumidas'],
+                        'sessoes_estimadas' => $pac['sessoes_estimadas'],
+                        'sessoes_restantes' => $pac['sessoes_restantes'],
+                        'vencido' => $pac['vencido']
+                    ] : null;
                 }
-                
+                unset($paciente);
+
                 successResponse($pacientes, 'Pacientes listados');
             }
         } catch (PDOException $e) {
@@ -193,12 +224,14 @@ switch ($method) {
             // Aceitar data_nascimento ou data_nasc (legado)
             $dataNasc = !empty($input['data_nascimento']) ? $input['data_nascimento'] : $input['data_nasc'];
             
+            $db->beginTransaction();
+
             $stmt = $db->prepare("INSERT INTO pacientes (
                 id, nome, cpf, data_nascimento, telefone, email, endereco,
                 responsavel_nome, responsavel_telefone, emergencia_nome, emergencia_telefone,
-                emergencia_parentesco, emergencia_info_adicionais, psicologa_responsavel_id
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-            
+                emergencia_parentesco, emergencia_info_adicionais, psicologa_responsavel_id, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+
             $result = $stmt->execute([
                 $id,
                 sanitize($input['nome']),
@@ -213,13 +246,53 @@ switch ($method) {
                 isset($input['emergencia_telefone']) ? sanitize($input['emergencia_telefone']) : null,
                 isset($input['emergencia_parentesco']) ? sanitize($input['emergencia_parentesco']) : null,
                 isset($input['emergencia_info_adicionais']) ? sanitize($input['emergencia_info_adicionais']) : null,
-                isset($input['psicologa_responsavel_id']) && $input['psicologa_responsavel_id'] !== '' ? intval($input['psicologa_responsavel_id']) : null
+                isset($input['psicologa_responsavel_id']) && $input['psicologa_responsavel_id'] !== '' ? intval($input['psicologa_responsavel_id']) : null,
+                normalizarStatusPaciente($input['status'] ?? 'Ativo')
             ]);
-            
+
+            // Pacote opcional enviado junto com o cadastro
+            if ($result && !empty($input['pacote']) && is_array($input['pacote']) && !empty($input['pacote']['tipo_pacote'])) {
+                $pacoteCriadoId = criarPacoteParaPaciente($db, $id, $input['pacote']);
+            }
+
+            $db->commit();
+
+            if (!empty($pacoteCriadoId)) {
+                registrarLogAuditoria('pacotes', 'criar', $pacoteCriadoId, 'Paciente ' . $id . ' — ' . $input['pacote']['tipo_pacote']);
+                $pct = $input['pacote'];
+                if (!isset($pct['lancar_financeiro']) || $pct['lancar_financeiro']) {
+                    $pct['data_inicio'] = !empty($pct['data_inicio']) ? $pct['data_inicio'] : date('Y-m-d');
+                    try {
+                        $finId = lancarReceitaPacote($db, $id, $pct, $pct['unidade'] ?? null);
+                        if ($finId) registrarLogAuditoria('financeiro', 'criar', $finId, 'Receita automática do pacote ' . $pacoteCriadoId);
+                    } catch (PDOException $e) {
+                        // paciente e pacote já foram salvos; a receita pode ser lançada manualmente
+                    }
+                }
+
+                // Agendar as sessões do pacote de uma vez (opcional)
+                if (!empty($pct['agendar']) && is_array($pct['agendar']) && hasPermission('atendimentos', 'criar')) {
+                    try {
+                        $stmt = $db->prepare("SELECT * FROM pacotes WHERE id = ?");
+                        $stmt->execute([$pacoteCriadoId]);
+                        $sessoesGeradas = gerarSessoesPacote($db, $id, $stmt->fetch(), $pct['agendar'] + ['unidade' => $pct['unidade'] ?? null]);
+                        registrarLogAuditoria('atendimentos', 'criar', $pacoteCriadoId, count($sessoesGeradas['criadas']) . ' sessões agendadas do pacote');
+                    } catch (InvalidArgumentException $e) {
+                        $sessoesErro = $e->getMessage();
+                    } catch (PDOException $e) {
+                        // paciente e pacote já foram salvos; não devolver erro de "duplicado"
+                        $sessoesErro = 'erro ao gravar as sessões';
+                    }
+                }
+            }
+
             if ($result) {
                 // Buscar paciente criado
                 $paciente = selectPacienteComPsicologa($db, "WHERE p.id = ?", [$id], true);
                 $paciente['data_nascimento'] = formatDateToBR($paciente['data_nascimento']);
+
+                $paciente['sessoes_geradas'] = $sessoesGeradas ?? null;
+                $paciente['sessoes_erro'] = $sessoesErro ?? null;
 
                 registrarLogAuditoria('pacientes', 'criar', $id, $paciente['nome']);
                 successResponse($paciente, 'Paciente cadastrado com sucesso', 201);
@@ -227,6 +300,7 @@ switch ($method) {
                 errorResponse('Erro ao cadastrar paciente', 500);
             }
         } catch (PDOException $e) {
+            if ($db->inTransaction()) $db->rollBack();
             if ($e->getCode() == 23000) {
                 // Se já existir, talvez seja um update disfarçado de importação
                 errorResponse('Paciente já cadastrado (ID ou CPF duplicado)', 409);
@@ -267,7 +341,8 @@ switch ($method) {
             $stmt = $db->prepare("UPDATE pacientes SET 
                 nome = ?, cpf = ?, data_nascimento = ?, telefone = ?, email = ?, endereco = ?,
                 responsavel_nome = ?, responsavel_telefone = ?, emergencia_nome = ?, emergencia_telefone = ?,
-                emergencia_parentesco = ?, emergencia_info_adicionais = ?, psicologa_responsavel_id = ?
+                emergencia_parentesco = ?, emergencia_info_adicionais = ?, psicologa_responsavel_id = ?,
+                status = COALESCE(?, status)
             WHERE id = ?");
             
             $result = $stmt->execute([
@@ -284,6 +359,7 @@ switch ($method) {
                 isset($input['emergencia_parentesco']) ? sanitize($input['emergencia_parentesco']) : null,
                 isset($input['emergencia_info_adicionais']) ? sanitize($input['emergencia_info_adicionais']) : null,
                 isset($input['psicologa_responsavel_id']) && $input['psicologa_responsavel_id'] !== '' ? intval($input['psicologa_responsavel_id']) : null,
+                !empty($input['status']) ? normalizarStatusPaciente($input['status']) : null,
                 $input['id']
             ]);
             
@@ -301,6 +377,36 @@ switch ($method) {
         }
         break;
         
+    case 'PATCH':
+        requirePermission('pacientes', 'editar');
+        // Alterar apenas o status do paciente
+        $input = getJsonInput();
+
+        if (empty($input['id']) || empty($input['status'])) {
+            errorResponse('ID e status do paciente são obrigatórios', 400);
+        }
+        if (!in_array($input['status'], STATUS_PACIENTE, true)) {
+            errorResponse('Status inválido', 400);
+        }
+
+        try {
+            $stmt = $db->prepare("SELECT id, nome FROM pacientes WHERE id = ? AND ativo = 1");
+            $stmt->execute([$input['id']]);
+            $pacienteExistente = $stmt->fetch();
+            if (!$pacienteExistente) {
+                errorResponse('Paciente não encontrado', 404);
+            }
+
+            $stmt = $db->prepare("UPDATE pacientes SET status = ? WHERE id = ?");
+            $stmt->execute([$input['status'], $input['id']]);
+
+            registrarLogAuditoria('pacientes', 'editar', $input['id'], $pacienteExistente['nome'] . ' — status: ' . $input['status']);
+            successResponse(['id' => $input['id'], 'status' => $input['status']], 'Status do paciente atualizado');
+        } catch (PDOException $e) {
+            errorResponse('Erro ao atualizar status do paciente', 500);
+        }
+        break;
+
     case 'DELETE':
         requirePermission('pacientes', 'excluir');
         // Excluir paciente (soft delete)

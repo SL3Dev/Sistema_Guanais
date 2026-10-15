@@ -1,1 +1,8 @@
 .superpowers/
+api/.installation-id
+.guanais-start-id.txt
+api/config.local.php
+api/mysql_backup.cnf
+uploads/pacientes/*
+!uploads/pacientes/.htaccess
+api/backup.local.json

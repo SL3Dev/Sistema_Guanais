@@ -1,0 +1,3 @@
+# Documentos de pacientes (dados sensiveis - LGPD): sem acesso direto pela web.
+# Sao entregues apenas por api/arquivos.php?download=ID, com login e permissao.
+Require all denied

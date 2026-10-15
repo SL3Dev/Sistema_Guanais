@@ -9,6 +9,7 @@ require_once 'config.php';
 
 $method = getRequestMethod();
 $db = Database::getInstance()->getConnection();
+ensureSchemaPacotesStatus($db);
 
 function usuarioEhPsicologa() {
     return isset($_SESSION['tipo']) && $_SESSION['tipo'] === 'psicologa';
@@ -106,7 +107,7 @@ switch ($method) {
                     FROM atendimentos a 
                     LEFT JOIN pacientes p ON a.paciente_id = p.id 
                     $whereClause 
-                    ORDER BY a.data_atendimento DESC, a.id_atendimento DESC";
+                    ORDER BY a.data_atendimento DESC, a.hora_atendimento DESC, a.id_atendimento DESC";
             
             $stmt = $db->prepare($sql);
             $stmt->execute($params);
@@ -119,6 +120,7 @@ switch ($method) {
             foreach ($atendimentos as &$atendimento) {
                 $atendimento['data_atendimento'] = formatDateToBR($atendimento['data_atendimento']);
                 $atendimento['data_inicio_pacote'] = formatDateToBR($atendimento['data_inicio_pacote']);
+                $atendimento['hora_atendimento'] = !empty($atendimento['hora_atendimento']) ? substr($atendimento['hora_atendimento'], 0, 5) : '';
 
                 $podeVerEvolucao = $ehAdmin || ($podeVerEvolucaoGeral
                     && !empty($atendimento['psicologa_responsavel_id'])
@@ -185,17 +187,27 @@ switch ($method) {
         try {
             // Usar ID fornecido ou gerar um novo
             $id = !empty($input['id_atendimento']) ? sanitize($input['id_atendimento']) : generateId('A');
-            
+
+            $hora = normalizarHora($input['hora_atendimento'] ?? '');
+            if ($hora === false) errorResponse('Horário inválido', 400);
+
+            // Conflito de horário (mesmo paciente ou mesma psicóloga): a tela confirma e reenvia
+            if (empty($input['ignorar_conflito'])) {
+                $conflitos = buscarConflitosHorario($db, $input['paciente_id'], formatDateToISO($input['data_atendimento']), $hora);
+                if ($conflitos) errorResponse('Conflito de horário', 409, $conflitos);
+            }
+
             $stmt = $db->prepare("INSERT INTO atendimentos (
-                id_atendimento, paciente_id, paciente_nome, data_atendimento, 
+                id_atendimento, paciente_id, paciente_nome, data_atendimento, hora_atendimento,
                 tipo_pacote, data_inicio_pacote, status, unidade, observacoes, evolucao
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-            
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+
             $result = $stmt->execute([
                 $id,
                 sanitize($input['paciente_id']),
                 sanitize($input['paciente_nome']),
                 formatDateToISO($input['data_atendimento']),
+                $hora ? $hora . ':00' : null,
                 $input['tipo_pacote'],
                 formatDateToISO($input['data_inicio_pacote']),
                 $input['status'],
@@ -241,22 +253,33 @@ switch ($method) {
             }
 
             // Verificar se atendimento existe
-            $stmt = $db->prepare("SELECT id_atendimento FROM atendimentos WHERE id_atendimento = ?");
+            $stmt = $db->prepare("SELECT id_atendimento, hora_atendimento FROM atendimentos WHERE id_atendimento = ?");
             $stmt->execute([$input['id_atendimento']]);
-            if (!$stmt->fetch()) {
+            $existente = $stmt->fetch();
+            if (!$existente) {
                 errorResponse('Atendimento não encontrado', 404);
             }
-            
-            $stmt = $db->prepare("UPDATE atendimentos SET 
-                paciente_id = ?, paciente_nome = ?, data_atendimento = ?, 
-                tipo_pacote = ?, data_inicio_pacote = ?, status = ?, unidade = ?, 
+
+            // Horário: só muda se enviado (clientes antigos não enviam o campo)
+            if (array_key_exists('hora_atendimento', $input)) {
+                $hora = normalizarHora($input['hora_atendimento']);
+                if ($hora === false) errorResponse('Horário inválido', 400);
+                $horaSql = $hora ? $hora . ':00' : null;
+            } else {
+                $horaSql = $existente['hora_atendimento'];
+            }
+
+            $stmt = $db->prepare("UPDATE atendimentos SET
+                paciente_id = ?, paciente_nome = ?, data_atendimento = ?, hora_atendimento = ?,
+                tipo_pacote = ?, data_inicio_pacote = ?, status = ?, unidade = ?,
                 observacoes = ?, evolucao = ?
             WHERE id_atendimento = ?");
-            
+
             $result = $stmt->execute([
                 sanitize($input['paciente_id'] ?? ''),
                 sanitize($input['paciente_nome'] ?? ''),
                 isset($input['data_atendimento']) ? formatDateToISO($input['data_atendimento']) : null,
+                $horaSql,
                 $input['tipo_pacote'] ?? 'Avulso',
                 isset($input['data_inicio_pacote']) ? formatDateToISO($input['data_inicio_pacote']) : null,
                 $input['status'] ?? 'Confirmado',
@@ -297,12 +320,48 @@ switch ($method) {
         }
         
         try {
-            $stmtAt = $db->prepare("SELECT paciente_id, paciente_nome FROM atendimentos WHERE id_atendimento = ?");
+            $stmtAt = $db->prepare("SELECT * FROM atendimentos WHERE id_atendimento = ?");
             $stmtAt->execute([$input['id_atendimento']]);
             $at = $stmtAt->fetch();
 
             if (!$at) {
                 errorResponse('Atendimento não encontrado', 404);
+            }
+
+            if (isset($input['status']) && !in_array($input['status'], STATUS_ATENDIMENTO, true)) {
+                errorResponse('Status inválido', 400);
+            }
+
+            // Reagendar: marca a sessão atual como Reagendado e cria a nova sessão na nova data
+            $novaSessaoId = null;
+            if (($input['status'] ?? '') === 'Reagendado' && !empty($input['nova_data'])) {
+                $novaData = formatDateToISO($input['nova_data']);
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $novaData)) {
+                    errorResponse('Nova data inválida', 400);
+                }
+                // Nova hora: a informada, ou a mesma da sessão original
+                $novaHora = array_key_exists('nova_hora', $input)
+                    ? normalizarHora($input['nova_hora'])
+                    : ($at['hora_atendimento'] ? substr($at['hora_atendimento'], 0, 5) : null);
+                if ($novaHora === false) errorResponse('Novo horário inválido', 400);
+
+                if (empty($input['ignorar_conflito'])) {
+                    $conflitos = buscarConflitosHorario($db, $at['paciente_id'], $novaData, $novaHora, $at['id_atendimento']);
+                    if ($conflitos) errorResponse('Conflito de horário', 409, $conflitos);
+                }
+
+                $novaSessaoId = generateId('A');
+                $obs = 'Reagendado de ' . formatDateToBR($at['data_atendimento']) . ($at['hora_atendimento'] ? ' ' . substr($at['hora_atendimento'], 0, 5) : '');
+                if (!empty($input['motivo'])) $obs .= ' — ' . sanitize($input['motivo']);
+
+                $stmtNova = $db->prepare("INSERT INTO atendimentos (
+                    id_atendimento, paciente_id, paciente_nome, data_atendimento, hora_atendimento,
+                    tipo_pacote, data_inicio_pacote, status, unidade, observacoes
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Agendado', ?, ?)");
+                $stmtNova->execute([
+                    $novaSessaoId, $at['paciente_id'], $at['paciente_nome'], $novaData, $novaHora ? $novaHora . ':00' : null,
+                    $at['tipo_pacote'], $at['data_inicio_pacote'], $at['unidade'], $obs
+                ]);
             }
 
             if (isset($input['evolucao'])) {
@@ -321,6 +380,13 @@ switch ($method) {
                 $fields[] = "status = ?";
                 $params[] = $input['status'];
             }
+
+            if (!empty($input['motivo']) && in_array($input['status'] ?? '', ['Cancelado', 'Reagendado'], true)) {
+                $nota = $input['status'] . ': ' . sanitize($input['motivo']);
+                if ($novaSessaoId) $nota .= ' (nova data ' . formatDateToBR(formatDateToISO($input['nova_data'])) . ')';
+                $fields[] = "observacoes = TRIM(CONCAT(COALESCE(observacoes, ''), ?))";
+                $params[] = "\n" . $nota;
+            }
             
             if (empty($fields)) {
                 errorResponse('Nenhum campo para atualizar', 400);
@@ -332,8 +398,12 @@ switch ($method) {
             $result = $stmt->execute($params);
             
             if ($result) {
-                registrarLogAuditoria('atendimentos', 'editar', $input['id_atendimento'], $at['paciente_nome']);
-                successResponse(['id' => $input['id_atendimento']], 'Atendimento atualizado com sucesso');
+                $desc = $at['paciente_nome'] . (isset($input['status']) ? ' — status: ' . $input['status'] : '');
+                registrarLogAuditoria('atendimentos', 'editar', $input['id_atendimento'], $desc);
+                if ($novaSessaoId) {
+                    registrarLogAuditoria('atendimentos', 'criar', $novaSessaoId, $at['paciente_nome'] . ' — reagendamento');
+                }
+                successResponse(['id' => $input['id_atendimento'], 'nova_sessao_id' => $novaSessaoId], $novaSessaoId ? 'Sessão reagendada com sucesso' : 'Atendimento atualizado com sucesso');
             } else {
                 errorResponse('Erro ao atualizar atendimento', 500);
             }

@@ -4,12 +4,21 @@
 // sempre vão direto pra rede, para nunca servir dados de paciente/financeiro
 // desatualizados ou de outra sessão.
 
-const CACHE_NAME = 'espaco-guanais-v3';
+const CACHE_NAME = 'espaco-guanais-v8';
 const APP_SHELL = [
     './',
     'index.html',
-    'css/style.css?v=4',
-    'js/script.js?v=3',
+    'css/style.css?v=9',
+    'js/core.js?v=13',
+    'js/dashboard.js?v=13',
+    'js/pacientes.js?v=13',
+    'js/agenda.js?v=13',
+    'js/financeiro.js?v=13',
+    'js/atendimentos.js?v=13',
+    'js/importar-exportar.js?v=13',
+    'js/relatorios.js?v=13',
+    'js/backup.js?v=13',
+    'js/app.js?v=13',
     'icons/icon-192.png',
     'icons/icon-512.png'
 ];
@@ -26,7 +35,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys().then((keys) =>
-            Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k.startsWith('espaco-guanais-') && k !== CACHE_NAME).map((k) => caches.delete(k)))
         )
     );
     self.clients.claim();
@@ -34,6 +43,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
+    const scope = new URL(self.registration.scope);
+    if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname) || url.pathname.endsWith('/iniciar.html')) return;
 
     // Nunca interceptar chamadas de API - sempre buscar da rede
     if (url.pathname.includes('/api/')) {
@@ -47,7 +58,7 @@ self.addEventListener('fetch', (event) => {
 
     event.respondWith(
         caches.match(event.request).then((cached) => {
-            const buscaRede = fetch(event.request)
+            const buscaRede = fetch(event.request, { cache: 'no-store' })
                 .then((response) => {
                     if (response && response.status === 200 && response.type === 'basic') {
                         const copia = response.clone();
@@ -55,8 +66,8 @@ self.addEventListener('fetch', (event) => {
                     }
                     return response;
                 })
-                .catch(() => cached);
-            return cached || buscaRede;
+                .catch(() => cached || Response.error());
+            return buscaRede;
         })
     );
 });

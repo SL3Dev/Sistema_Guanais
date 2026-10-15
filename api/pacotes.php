@@ -12,6 +12,7 @@ requireAuth();
 
 $method = getRequestMethod();
 $db = Database::getInstance()->getConnection();
+ensureSchemaPacotesStatus($db);
 
 switch ($method) {
     case 'GET':
@@ -44,26 +45,10 @@ switch ($method) {
             // Calcular status e sessões restantes
             foreach ($pacotes as &$pacote) {
                 $pacote['valor_total'] = floatval($pacote['valor_total']);
-                $pacote['num_parcelas'] = intval($pacote['num_parcelas']);
-                
-                // Calcular sessões restantes (aproximado)
-                if ($pacote['tipo_pacote'] === 'Mensal') {
-                    $pacote['sessoes_estimadas'] = 4; // 4 sessões por mês
-                } elseif ($pacote['tipo_pacote'] === 'Quinzenal') {
-                    $pacote['sessoes_estimadas'] = 2; // 2 sessões por quinzena
-                } else {
-                    $pacote['sessoes_estimadas'] = 1; // Avulso
-                }
-                
-                // Contar sessões já realizadas
-                $stmt = $db->prepare("SELECT COUNT(*) as sessoes_realizadas FROM atendimentos WHERE paciente_id = ? AND data_atendimento >= ? AND status = 'Confirmado'");
-                $stmt->execute([$pacote['paciente_id'], $pacote['data_inicio']]);
-                $sessoes = $stmt->fetch();
-                $pacote['sessoes_realizadas'] = $sessoes['sessoes_realizadas'];
-                
-                // Calcular sessões restantes
-                $pacote['sessoes_restantes'] = max(0, $pacote['sessoes_estimadas'] - $pacote['sessoes_realizadas']);
-                
+
+                // Acompanhamento: realizadas, faltas, agendadas e restantes
+                $pacote = array_merge($pacote, calcularAcompanhamentoPacote($db, $pacote));
+
                 // Definir status detalhado
                 if ($pacote['status'] === 'Ativo') {
                     if ($pacote['sessoes_restantes'] === 0) {
@@ -75,7 +60,8 @@ switch ($method) {
                     $pacote['status_detalhado'] = $pacote['status'];
                 }
             }
-            
+            unset($pacote);
+
             successResponse($pacotes, 'Pacotes listados');
         } catch (PDOException $e) {
             errorResponse('Erro ao listar pacotes', 500);
@@ -93,7 +79,7 @@ switch ($method) {
         if (empty($input['paciente_id'])) $errors[] = validateField($input, 'paciente_id', 'Paciente');
         if (empty($input['tipo_pacote'])) $errors[] = validateField($input, 'tipo_pacote', 'Tipo de pacote');
         if (empty($input['data_inicio'])) $errors[] = validateField($input, 'data_inicio', 'Data de início');
-        if (!isset($input['valor_total']) || $input['valor_total'] <= 0) $errors[] = 'Valor total deve ser maior que zero';
+        if (!isset($input['valor_total']) || $input['valor_total'] < 0) $errors[] = 'Valor total inválido';
         
         if (!empty($errors)) {
             errorResponse('Erro de validação', 400, $errors);
@@ -104,7 +90,7 @@ switch ($method) {
             $id = 'pac_' . time() . '_' . substr(md5(uniqid()), 0, 6);
             
             // Calcular data de fim (aproximada)
-            $dataInicio = new DateTime($input['data_inicio']);
+            $dataInicio = new DateTime(formatDateToISO($input['data_inicio']));
             $dataFim = clone $dataInicio;
             
             if ($input['tipo_pacote'] === 'Mensal') {
@@ -113,16 +99,21 @@ switch ($method) {
                 $dataFim->modify('+15 days');
             }
             
+            // Um paciente tem um único pacote ativo: o anterior é encerrado
+            $stmt = $db->prepare("UPDATE pacotes SET status = 'Vencido' WHERE paciente_id = ? AND status = 'Ativo'");
+            $stmt->execute([sanitize($input['paciente_id'])]);
+
             $stmt = $db->prepare("INSERT INTO pacotes (
-                id, paciente_id, tipo_pacote, data_inicio, data_fim, valor_total, forma_pagamento, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-            
+                id, paciente_id, tipo_pacote, data_inicio, data_fim, total_sessoes, valor_total, forma_pagamento, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+
             $result = $stmt->execute([
                 $id,
                 sanitize($input['paciente_id']),
                 $input['tipo_pacote'],
                 formatDateToISO($input['data_inicio']),
-                $dataFim->format('Y-m-d'),
+                !empty($input['data_fim']) ? formatDateToISO($input['data_fim']) : $dataFim->format('Y-m-d'),
+                !empty($input['total_sessoes']) ? max(1, intval($input['total_sessoes'])) : sessoesPadraoPorTipo($input['tipo_pacote']),
                 floatval($input['valor_total']),
                 $input['forma_pagamento'] ?? 'Pix',
                 'Ativo'
@@ -135,8 +126,30 @@ switch ($method) {
                 $pacote = $stmt->fetch();
                 $pacote['valor_total'] = floatval($pacote['valor_total']);
 
+                // Lançar a receita no financeiro (padrão: sim)
+                $pacote['financeiro_id'] = null;
+                if (!isset($input['lancar_financeiro']) || $input['lancar_financeiro']) {
+                    $pacote['financeiro_id'] = lancarReceitaPacote($db, $pacote['paciente_id'], $pacote, $input['unidade'] ?? null);
+                }
+
+                // Agendar as sessões do pacote de uma vez (opcional)
+                $pacote['sessoes_geradas'] = null;
+                if (!empty($input['agendar']) && is_array($input['agendar']) && hasPermission('atendimentos', 'criar')) {
+                    try {
+                        $pacote['sessoes_geradas'] = gerarSessoesPacote($db, $pacote['paciente_id'], $pacote, $input['agendar'] + ['unidade' => $input['unidade'] ?? null]);
+                        registrarLogAuditoria('atendimentos', 'criar', $id, count($pacote['sessoes_geradas']['criadas']) . ' sessões agendadas do pacote');
+                    } catch (InvalidArgumentException $e) {
+                        $pacote['sessoes_erro'] = $e->getMessage();
+                    } catch (PDOException $e) {
+                        $pacote['sessoes_erro'] = 'erro ao gravar as sessões';
+                    }
+                }
+
                 registrarLogAuditoria('pacotes', 'criar', $id, 'Paciente ' . $pacote['paciente_id'] . ' — ' . $pacote['tipo_pacote']);
-                successResponse($pacote, 'Pacote cadastrado com sucesso', 201);
+                if ($pacote['financeiro_id']) {
+                    registrarLogAuditoria('financeiro', 'criar', $pacote['financeiro_id'], 'Receita automática do pacote ' . $id);
+                }
+                successResponse($pacote, $pacote['financeiro_id'] ? 'Pacote cadastrado e receita lançada no financeiro' : 'Pacote cadastrado com sucesso', 201);
             } else {
                 errorResponse('Erro ao cadastrar pacote', 500);
             }
@@ -164,13 +177,14 @@ switch ($method) {
             }
             
             $stmt = $db->prepare("UPDATE pacotes SET 
-                tipo_pacote = ?, data_inicio = ?, data_fim = ?, valor_total = ?, forma_pagamento = ?, status = ?
+                tipo_pacote = ?, data_inicio = ?, data_fim = ?, total_sessoes = ?, valor_total = ?, forma_pagamento = ?, status = ?
             WHERE id = ?");
-            
+
             $result = $stmt->execute([
                 $input['tipo_pacote'] ?? 'Avulso',
                 isset($input['data_inicio']) ? formatDateToISO($input['data_inicio']) : null,
                 isset($input['data_fim']) ? formatDateToISO($input['data_fim']) : null,
+                !empty($input['total_sessoes']) ? max(1, intval($input['total_sessoes'])) : null,
                 isset($input['valor_total']) ? floatval($input['valor_total']) : 0,
                 $input['forma_pagamento'] ?? 'Pix',
                 $input['status'] ?? 'Ativo',

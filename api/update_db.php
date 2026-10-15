@@ -17,7 +17,9 @@ if (!hasPermission('configuracoes', 'editar')) {
 $db = Database::getInstance()->getConnection();
 
 try {
-    $db->beginTransaction();
+    // Sem transação: ALTER/CREATE fazem commit implícito no MySQL, então uma
+    // transação aqui não protegeria nada e fazia o commit final falhar.
+    // Cada passo é idempotente (verifica antes de alterar) e pode ser reexecutado.
 
     $updates = [];
 
@@ -301,13 +303,16 @@ try {
         }
     }
 
-    $db->commit();
+    // 10. Status do paciente, total de sessões do pacote e novos status de sessão
+    ensureSchemaPacotesStatus($db);
+    $updates[] = "Estrutura de status do paciente, pacotes e sessões verificada.";
+
     successResponse(['updates' => $updates], 'Banco de dados atualizado com sucesso!');
 
 } catch (PDOException $e) {
-    $db->rollBack();
+    if ($db->inTransaction()) $db->rollBack();
     errorResponse('Erro ao atualizar o banco de dados: ' . $e->getMessage(), 500);
 } catch (Exception $e) {
-    $db->rollBack();
+    if ($db->inTransaction()) $db->rollBack();
     errorResponse('Erro inesperado: ' . $e->getMessage(), 500);
 }

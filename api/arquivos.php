@@ -11,6 +11,7 @@ requireAuth();
 
 $method = getRequestMethod();
 $db = Database::getInstance()->getConnection();
+ensureSchemaPacotesStatus($db);
 
 // Diretório de uploads
 $uploadDir = '../uploads/pacientes/';
@@ -21,6 +22,29 @@ if (!file_exists($uploadDir)) {
 switch ($method) {
     case 'GET':
         requirePermission('pacientes', 'visualizar');
+
+        // Download/visualização de um anexo (a pasta uploads/pacientes não é pública)
+        if (isset($_GET['download'])) {
+            $stmt = $db->prepare("SELECT nome_original, nome_arquivo, tipo_arquivo, paciente_id FROM pacientes_arquivos WHERE id = ?");
+            $stmt->execute([intval($_GET['download'])]);
+            $arquivo = $stmt->fetch();
+            $caminho = $arquivo ? realpath($uploadDir . basename($arquivo['nome_arquivo'])) : false;
+
+            if (!$arquivo || !$caminho || !is_file($caminho)) {
+                errorResponse('Arquivo não encontrado', 404);
+            }
+
+            $nomeSeguro = str_replace(['"', "\r", "\n"], '', $arquivo['nome_original']);
+            header_remove('Content-Type');
+            header('Content-Type: ' . $arquivo['tipo_arquivo']);
+            header('Content-Length: ' . filesize($caminho));
+            header('Content-Disposition: inline; filename="' . $nomeSeguro . '"');
+            header('X-Content-Type-Options: nosniff');
+            header('Cache-Control: private, no-store');
+            readfile($caminho);
+            exit;
+        }
+
         $paciente_id = $_GET['paciente_id'] ?? null;
         if (!$paciente_id) {
             errorResponse('ID do paciente é obrigatório', 400);

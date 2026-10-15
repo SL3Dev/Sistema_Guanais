@@ -13,6 +13,12 @@ startSession();
 $method = getRequestMethod();
 $db = Database::getInstance()->getConnection();
 
+// Senhas padrão de instalação ou fracas demais obrigam a troca no próximo acesso
+function senhaPrecisaTroca($usuario, $senha) {
+    $fracas = ['0301', 'admin', '1234', '12345', '123456', '12345678', 'senha', 'guanais'];
+    return strlen($senha) < 8 || in_array(strtolower($senha), $fracas, true) || strcasecmp($senha, $usuario) === 0;
+}
+
 switch ($method) {
     case 'POST':
         // Login
@@ -80,7 +86,8 @@ switch ($method) {
             $_SESSION['nome'] = $user['nome'];
             $_SESSION['tipo'] = $user['tipo'];
             $_SESSION['logged_in'] = true;
-            
+            $_SESSION['trocar_senha'] = senhaPrecisaTroca($user['usuario'], $senha);
+
             // Buscar permissões
             $stmt = $db->prepare("SELECT modulo, acao, permitido FROM permissoes WHERE usuario_id = ?");
             $stmt->execute([$user['id']]);
@@ -99,6 +106,7 @@ switch ($method) {
                     'tipo' => $user['tipo'],
                     'permissoes' => $permissoes
                 ],
+                'trocar_senha' => $_SESSION['trocar_senha'],
                 'token' => $token
             ], 'Login realizado com sucesso');
             
@@ -124,6 +132,7 @@ switch ($method) {
                     'tipo' => $_SESSION['tipo'] ?? 'secretaria',
                     'permissoes' => $permissoes
                 ],
+                'trocar_senha' => !empty($_SESSION['trocar_senha']),
                 'logged' => true
             ], 'Usuário autenticado');
         } else {
@@ -184,6 +193,45 @@ switch ($method) {
         }
         break;
         
+    case 'PUT':
+        // Trocar a própria senha (exige a senha atual)
+        if (!isAuthenticated()) {
+            errorResponse('Usuário não autenticado', 401);
+        }
+
+        $input = getJsonInput();
+        $atual = (string)($input['senha_atual'] ?? '');
+        $nova = (string)($input['nova_senha'] ?? '');
+
+        if ($atual === '' || $nova === '') {
+            errorResponse('Informe a senha atual e a nova senha', 400);
+        }
+        if (senhaPrecisaTroca($_SESSION['usuario'], $nova)) {
+            errorResponse('A nova senha deve ter pelo menos 8 caracteres e não pode ser uma senha comum', 400);
+        }
+        if ($nova === $atual) {
+            errorResponse('A nova senha deve ser diferente da atual', 400);
+        }
+
+        try {
+            $stmt = $db->prepare("SELECT senha FROM usuarios WHERE id = ? AND ativo = 1");
+            $stmt->execute([$_SESSION['user_id']]);
+            $hash = $stmt->fetchColumn();
+            if (!$hash || !password_verify($atual, $hash)) {
+                errorResponse('Senha atual incorreta', 401);
+            }
+
+            $stmt = $db->prepare("UPDATE usuarios SET senha = ? WHERE id = ?");
+            $stmt->execute([password_hash($nova, PASSWORD_BCRYPT), $_SESSION['user_id']]);
+            $_SESSION['trocar_senha'] = false;
+
+            registrarLogAuditoria('usuarios', 'editar', $_SESSION['user_id'], 'Troca de senha');
+            successResponse([], 'Senha alterada com sucesso');
+        } catch (PDOException $e) {
+            errorResponse('Erro ao alterar senha', 500);
+        }
+        break;
+
     default:
         errorResponse('Método não permitido', 405);
         break;

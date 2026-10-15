@@ -351,9 +351,11 @@
                         <div class="col-md-2">
                             <select id="filtroStatus" class="form-select">
                                 <option value="">Todos status</option>
+                                <option>Agendado</option>
                                 <option>Confirmado</option>
                                 <option>Falta</option>
                                 <option>Reagendado</option>
+                                <option>Cancelado</option>
                                 <option>Exceção Justificada</option>
                             </select>
                         </div>
@@ -404,7 +406,7 @@
                                     <th>ID</th>
                                     <th>Paciente</th>
                                     <th>Unidade</th>
-                                    <th>Data</th>
+                                    <th>Data / Horário</th>
                                     <th>Pacote</th>
                                     <th>Início</th>
                                     <th>Status</th>
@@ -427,122 +429,39 @@
                     <h2 class="page-header-title">Pacientes</h2>
                     <p class="page-header-sub">Cadastre e gerencie seus pacientes de forma simples e segura.</p>
                 </div>
+                <div class="d-flex justify-content-end mb-3">
+                    <button type="button" id="btnNovoPaciente" class="btn btn-verde" onclick="abrirNovoPaciente()">
+                        <i class="ph ph-plus me-2"></i>Novo Paciente
+                    </button>
+                </div>
                 <div class="row">
-                    <div class="col-lg-4">
-                        <div class="caixa-guanais card-accent">
-                            <h5 class="mb-4" style="color: var(--verde-escuro); font-weight: 700;"><i class="ph ph-user-plus me-2"></i>Cadastro de Paciente</h5>
-                            <form id="pacienteForm">
-                                <input type="hidden" id="pacId">
-                                <div class="mb-3">
-                                    <label class="form-label">Psicóloga Responsável</label>
-                                    <select id="pacPsicologa" class="form-select">
-                                        <option value="">Selecione</option>
-                                    </select>
-                                </div>
-                                <div id="psicologaResponsavelCard" class="d-none mb-3 p-3 psicologa-card">
-                                    <div class="d-flex align-items-center gap-3">
-                                        <img id="psicologaResponsavelFoto" src="https://placehold.co/64x64" alt="Psicóloga" class="psicologa-card-foto">
-                                        <div class="flex-grow-1">
-                                            <h6 id="psicologaResponsavelNome" class="mb-1 fw-bold">Psicóloga responsável</h6>
-                                            <small id="psicologaResponsavelTipo" class="text-muted d-block"></small>
-                                            <small id="psicologaResponsavelInfos" class="text-muted d-block"></small>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label">Nome completo *</label>
-                                    <input type="text" id="pacNome" class="form-control" placeholder="Digite o nome completo" required>
-                                </div>
-                                <div class="row g-2 mb-3">
-                                    <div class="col-5">
-                                        <label class="form-label">CPF</label>
-                                        <input type="text" id="pacCpf" class="form-control" placeholder="000.000.000-00">
-                                    </div>
-                                    <div class="col-7">
-                                        <label class="form-label">Data de Nascimento *</label>
-                                        <input type="date" id="pacNasc" class="form-control" required>
-                                    </div>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label">Telefone *</label>
-                                    <input type="text" id="pacTel" class="form-control" placeholder="(00) 00000-0000" required>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label">Email</label>
-                                    <input type="email" id="pacEmail" class="form-control" placeholder="email@exemplo.com">
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label">Endereço</label>
-                                    <input type="text" id="pacEnd" class="form-control" placeholder="Rua, número, bairro">
-                                </div>
-                                
-                                <!-- Responsável (menores de 18) -->
-                                <div id="respSec" class="d-none mt-4 p-3" style="background: rgba(99,134,119,0.1); border-radius: var(--radius-sm); border: 1px dashed var(--verde);">
-                                    <h6 class="mb-3" style="color: var(--verde-escuro);"><i class="ph ph-identification-card me-2"></i>Responsável</h6>
-                                    <input type="text" id="respNome" class="form-control mb-2" placeholder="Nome do responsável">
-                                    <input type="text" id="respTel" class="form-control" placeholder="Telefone do responsável">
-                                </div>
-                                
-                                <!-- Emergência (maiores de 18) -->
-                                <div id="emergSec" class="mt-4 p-3" style="background: rgba(192,138,92,0.08); border-radius: var(--radius-sm); border: 1px dashed var(--ouro);">
-                                    <h6 class="mb-3" style="color: var(--ouro);"><i class="ph ph-activity me-2"></i>Contato de Emergência</h6>
-                                    <div class="mb-3">
-                                        <label class="form-label">Nome do contato</label>
-                                        <input type="text" id="emergNome" class="form-control" placeholder="Nome completo">
-                                    </div>
-                                    <div class="row g-2 mb-3">
-                                        <div class="col-6">
-                                            <label class="form-label">Telefone</label>
-                                            <input type="text" id="emergTel" class="form-control" placeholder="(00) 00000-0000">
-                                        </div>
-                                        <div class="col-6">
-                                            <label class="form-label">Parentesco</label>
-                                            <select id="emergParentesco" class="form-select">
-                                                <option value="">Selecione</option>
-                                                <option>Cônjuge</option>
-                                                <option>Filho(a)</option>
-                                                <option>Pai/Mãe</option>
-                                                <option>Irmão(ã)</option>
-                                                <option>Amigo(a)</option>
-                                                <option>Outro</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label class="form-label">Informações Adicionais</label>
-                                        <textarea id="emergInfoAdicionais" class="form-control" rows="2" placeholder="Observações importantes (alergias, condições médicas, etc.)"></textarea>
-                                    </div>
-                                </div>
-                                
-                                <div class="d-grid gap-2 mt-4">
-                                    <button type="submit" class="btn btn-verde">
-                                        <i class="ph ph-check me-2"></i>Salvar Paciente
-                                    </button>
-                                    <button type="button" id="btnArquivosPaciente" class="btn btn-outline-primary d-none" onclick="abrirModalArquivos()">
-                                        <i class="ph ph-paperclip me-2"></i>Documentos / Anexos
-                                    </button>
-                                    <button type="button" class="btn btn-light border" onclick="resetPacienteForm()">
-                                        <i class="ph ph-x me-2"></i>Cancelar
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                    <div class="col-lg-8">
+                    <div class="col-12">
                         <div id="pacienteHighlightCard" class="paciente-highlight-card d-none mb-3">
                             <div class="paciente-highlight-head">
                                 <div>
-                                    <small class="paciente-highlight-label">Paciente selecionado</small>
+                                    <small class="paciente-highlight-label">Visão geral do paciente</small>
                                     <h6 id="pacienteHighlightNome" class="mb-0">—</h6>
                                 </div>
-                                <span class="badge bg-success-subtle text-success-emphasis" id="pacienteHighlightId">ID —</span>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span class="badge bg-success-subtle text-success-emphasis" id="pacienteHighlightId">ID —</span>
+                                    <select id="pacienteHighlightStatus" class="form-select form-select-sm" style="width:auto;" onchange="alterarStatusPaciente(this.value)" title="Status do paciente"></select>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fecharVisaoGeralPaciente()" title="Fechar"><i class="bi bi-x-lg"></i></button>
+                                </div>
                             </div>
-                            <div class="paciente-highlight-body">
-                                <img id="pacienteHighlightPsiFoto" src="https://placehold.co/72x72" alt="Psicóloga" class="paciente-highlight-foto">
-                                <div>
-                                    <h6 id="pacienteHighlightPsiNome" class="mb-1">Psicóloga responsável</h6>
-                                    <p id="pacienteHighlightPsiTipo" class="mb-1 text-muted small"></p>
-                                    <p id="pacienteHighlightPsiInfo" class="mb-0 text-muted small"></p>
+                            <div class="row g-3 mt-1">
+                                <div class="col-lg-5">
+                                    <div class="paciente-highlight-body">
+                                        <img id="pacienteHighlightPsiFoto" src="https://placehold.co/72x72" alt="Psicóloga" class="paciente-highlight-foto">
+                                        <div>
+                                            <h6 id="pacienteHighlightPsiNome" class="mb-1">Psicóloga responsável</h6>
+                                            <p id="pacienteHighlightPsiTipo" class="mb-1 text-muted small"></p>
+                                            <p id="pacienteHighlightPsiInfo" class="mb-0 text-muted small"></p>
+                                        </div>
+                                    </div>
+                                    <div id="pacienteHighlightSessoes" class="mt-3"></div>
+                                </div>
+                                <div class="col-lg-7">
+                                    <div id="pacienteHighlightPacote" class="pacote-resumo-box"></div>
                                 </div>
                             </div>
                         </div>
@@ -552,7 +471,21 @@
                                 <span class="badge-custom bg-verde text-white" id="pacientesCount">0</span>
                             </div>
                             <div class="p-3 bg-light border-bottom">
-                                <input type="text" id="buscaPaciente" class="form-control" placeholder="🔍 Buscar paciente por nome, CPF ou telefone...">
+                                <div class="row g-2">
+                                    <div class="col-md-8">
+                                        <input type="text" id="buscaPaciente" class="form-control" placeholder="🔍 Buscar paciente por nome, CPF ou telefone...">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <select id="filtroStatusPaciente" class="form-select" onchange="renderPacientes()">
+                                            <option value="">Todos os status</option>
+                                            <option>Ativo</option>
+                                            <option>Em pausa</option>
+                                            <option>Alta</option>
+                                            <option>Desistência</option>
+                                            <option>Inativo</option>
+                                        </select>
+                                    </div>
+                                </div>
                             </div>
                             <div class="table-responsive">
                                 <table class="table-custom mb-0">
@@ -562,6 +495,8 @@
                                             <th>Nome</th>
                                             <th>Telefone</th>
                                             <th>Idade</th>
+                                            <th>Status</th>
+                                            <th>Pacote</th>
                                             <th class="text-center">Ações</th>
                                         </tr>
                                     </thead>
@@ -819,11 +754,15 @@
                         </div>
                         
                         <div class="row g-3 mb-4">
-                            <div class="col-md-6">
+                            <div class="col-md-4">
                                 <label class="form-label">Data do Atendimento *</label>
                                 <input type="date" id="atendData" class="form-control" required>
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-md-3">
+                                <label class="form-label">Horário</label>
+                                <input type="time" id="atendHora" class="form-control" step="300">
+                            </div>
+                            <div class="col-md-5">
                                 <label class="form-label">Tipo de Pacote</label>
                                 <select id="atendPacoteTipo" class="form-select">
                                     <option>Quinzenal</option>
@@ -842,9 +781,11 @@
                             <div class="col-md-6">
                                 <label class="form-label">Status</label>
                                 <select id="atendStatus" class="form-select">
-                                    <option>Confirmado</option>
+                                    <option>Agendado</option>
+                                    <option selected>Confirmado</option>
                                     <option>Falta</option>
                                     <option>Reagendado</option>
+                                    <option>Cancelado</option>
                                     <option>Exceção Justificada</option>
                                 </select>
                             </div>
@@ -1125,6 +1066,11 @@
                                 <i class="bi bi-clipboard-check me-2"></i>Auditoria
                             </button>
                         </li>
+                        <li class="nav-item d-none" id="configBackupTabItem" role="presentation">
+                            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#configBackup" type="button" role="tab" onclick="carregarBackupNuvem()">
+                                <i class="bi bi-cloud-arrow-up me-2"></i>Backup na Nuvem
+                            </button>
+                        </li>
                     </ul>
                 </div>
 
@@ -1375,6 +1321,70 @@
                 </div>
                 </div>
 
+                <div class="tab-pane fade" id="configBackup" role="tabpanel">
+                    <div class="row g-4">
+                        <div class="col-lg-7">
+                            <div class="caixa-guanais card-accent mb-4">
+                                <h5 class="mb-1" style="color: var(--verde-escuro); font-weight: 700;"><i class="bi bi-cloud-arrow-up me-2"></i>Destinos do backup</h5>
+                                <p class="small text-muted mb-3">O sistema grava o backup numa pasta sincronizada; o aplicativo do OneDrive / Google Drive envia para a conta conectada nele.</p>
+
+                                <div id="backupStatusNuvem" class="mb-3"></div>
+
+                                <label class="form-label fw-semibold">Pastas detectadas neste computador</label>
+                                <div id="backupNuvensDetectadas" class="mb-3"></div>
+
+                                <label class="form-label fw-semibold">Outra pasta (HD externo, rede, OneDrive da empresa...)</label>
+                                <div class="input-group mb-3">
+                                    <input type="text" id="backupPastaManual" class="form-control" placeholder="Ex.: E:\Backups ou C:\Users\nome\OneDrive - Empresa">
+                                    <button class="btn btn-outline-secondary" type="button" onclick="adicionarDestinoBackup()"><i class="ph ph-plus me-1"></i>Adicionar</button>
+                                </div>
+
+                                <label class="form-label fw-semibold">Destinos ativos</label>
+                                <ul id="backupDestinos" class="list-group mb-1"></ul>
+                                <div class="form-text">Em cada destino é criada a subpasta <code>Backups_Sistema_Guanais</code>.</div>
+                            </div>
+
+                            <div class="caixa-guanais">
+                                <h5 class="mb-3" style="color: var(--verde-escuro); font-weight: 700;"><i class="bi bi-gear me-2"></i>Agendamento e proteção</h5>
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" id="backupAtivo">
+                                    <label class="form-check-label fw-semibold" for="backupAtivo">Backup automático diário</label>
+                                </div>
+                                <div class="row g-3 mb-3">
+                                    <div class="col-6">
+                                        <label class="form-label">Horário</label>
+                                        <input type="time" id="backupHorario" class="form-control">
+                                        <div class="form-text">Se o PC estiver desligado nesse horário, o backup roda assim que ele for ligado no mesmo dia.</div>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label">Manter backups por (dias)</label>
+                                        <input type="number" min="1" max="365" id="backupRetencao" class="form-control">
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Senha do arquivo de backup (.zip)</label>
+                                    <input type="password" id="backupSenhaZip" class="form-control" autocomplete="new-password" placeholder="Deixe em branco para manter a atual">
+                                    <div class="form-text" id="backupSenhaZipInfo"></div>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <button type="button" class="btn btn-verde" onclick="salvarBackupNuvem()"><i class="ph ph-check me-2"></i>Salvar configuração</button>
+                                    <button type="button" class="btn btn-outline-primary" id="btnBackupAgora" onclick="executarBackupAgora()"><i class="ph ph-cloud-arrow-up me-2"></i>Fazer backup agora</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-5">
+                            <div class="caixa-guanais mb-4">
+                                <h5 class="mb-3" style="color: var(--verde-escuro); font-weight: 700;"><i class="bi bi-activity me-2"></i>Último backup</h5>
+                                <div id="backupUltimo" class="small text-muted text-break">—</div>
+                            </div>
+                            <div class="caixa-guanais">
+                                <h5 class="mb-3" style="color: var(--verde-escuro); font-weight: 700;"><i class="bi bi-archive me-2"></i>Backups neste computador</h5>
+                                <ul id="backupArquivos" class="list-group list-group-flush small"></ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="tab-pane fade" id="configAuditoria" role="tabpanel">
                     <div class="caixa-guanais">
                         <h5 class="mb-4" style="color: var(--verde-escuro); font-weight: 700;"><i class="bi bi-clipboard-check me-2"></i>Log de Auditoria</h5>
@@ -1609,6 +1619,234 @@
 
         </div>
     </div>
+<!-- Modal: Cadastro / Edição de Paciente -->
+<div class="modal fade" id="modalPaciente" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold" id="modalPacienteTitulo" style="color: var(--verde-escuro);"><i class="ph ph-user-plus me-2"></i>Novo Paciente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                            <form id="pacienteForm">
+                                <input type="hidden" id="pacId">
+                                <div class="mb-3">
+                                    <label class="form-label">Psicóloga Responsável</label>
+                                    <select id="pacPsicologa" class="form-select">
+                                        <option value="">Selecione</option>
+                                    </select>
+                                </div>
+                                <div id="psicologaResponsavelCard" class="d-none mb-3 p-3 psicologa-card">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <img id="psicologaResponsavelFoto" src="https://placehold.co/64x64" alt="Psicóloga" class="psicologa-card-foto">
+                                        <div class="flex-grow-1">
+                                            <h6 id="psicologaResponsavelNome" class="mb-1 fw-bold">Psicóloga responsável</h6>
+                                            <small id="psicologaResponsavelTipo" class="text-muted d-block"></small>
+                                            <small id="psicologaResponsavelInfos" class="text-muted d-block"></small>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Nome completo *</label>
+                                    <input type="text" id="pacNome" class="form-control" placeholder="Digite o nome completo" required>
+                                </div>
+                                <div class="row g-2 mb-3">
+                                    <div class="col-5">
+                                        <label class="form-label">CPF</label>
+                                        <input type="text" id="pacCpf" class="form-control" placeholder="000.000.000-00">
+                                    </div>
+                                    <div class="col-7">
+                                        <label class="form-label">Data de Nascimento *</label>
+                                        <input type="date" id="pacNasc" class="form-control" required>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Telefone *</label>
+                                    <input type="text" id="pacTel" class="form-control" placeholder="(00) 00000-0000" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Email</label>
+                                    <input type="email" id="pacEmail" class="form-control" placeholder="email@exemplo.com">
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Endereço</label>
+                                    <input type="text" id="pacEnd" class="form-control" placeholder="Rua, número, bairro">
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Status do paciente</label>
+                                    <select id="pacStatus" class="form-select">
+                                        <option>Ativo</option>
+                                        <option>Em pausa</option>
+                                        <option>Alta</option>
+                                        <option>Desistência</option>
+                                        <option>Inativo</option>
+                                    </select>
+                                </div>
+
+                                <!-- Pacote (opcional, apenas no cadastro) -->
+                                <div id="pacPacoteSec" class="mt-4 p-3" style="background: rgba(91,138,154,0.08); border-radius: var(--radius-sm); border: 1px dashed #5B8A9A;">
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input" type="checkbox" id="pacComPacote" onchange="document.getElementById('pacPacoteCampos').classList.toggle('d-none', !this.checked)">
+                                        <label class="form-check-label fw-semibold" for="pacComPacote" style="color:#5B8A9A;"><i class="ph ph-package me-1"></i>Já cadastrar um pacote</label>
+                                    </div>
+                                    <div id="pacPacoteCampos" class="d-none mt-3"></div>
+                                </div>
+
+                                <!-- Responsável (menores de 18) -->
+                                <div id="respSec" class="d-none mt-4 p-3" style="background: rgba(99,134,119,0.1); border-radius: var(--radius-sm); border: 1px dashed var(--verde);">
+                                    <h6 class="mb-3" style="color: var(--verde-escuro);"><i class="ph ph-identification-card me-2"></i>Responsável</h6>
+                                    <input type="text" id="respNome" class="form-control mb-2" placeholder="Nome do responsável">
+                                    <input type="text" id="respTel" class="form-control" placeholder="Telefone do responsável">
+                                </div>
+                                
+                                <!-- Emergência (maiores de 18) -->
+                                <div id="emergSec" class="mt-4 p-3" style="background: rgba(192,138,92,0.08); border-radius: var(--radius-sm); border: 1px dashed var(--ouro);">
+                                    <h6 class="mb-3" style="color: var(--ouro);"><i class="ph ph-activity me-2"></i>Contato de Emergência</h6>
+                                    <div class="mb-3">
+                                        <label class="form-label">Nome do contato</label>
+                                        <input type="text" id="emergNome" class="form-control" placeholder="Nome completo">
+                                    </div>
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-6">
+                                            <label class="form-label">Telefone</label>
+                                            <input type="text" id="emergTel" class="form-control" placeholder="(00) 00000-0000">
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label">Parentesco</label>
+                                            <select id="emergParentesco" class="form-select">
+                                                <option value="">Selecione</option>
+                                                <option>Cônjuge</option>
+                                                <option>Filho(a)</option>
+                                                <option>Pai/Mãe</option>
+                                                <option>Irmão(ã)</option>
+                                                <option>Amigo(a)</option>
+                                                <option>Outro</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">Informações Adicionais</label>
+                                        <textarea id="emergInfoAdicionais" class="form-control" rows="2" placeholder="Observações importantes (alergias, condições médicas, etc.)"></textarea>
+                                    </div>
+                                </div>
+                                
+                                <div class="d-grid gap-2 mt-4">
+                                    <button type="submit" class="btn btn-verde">
+                                        <i class="ph ph-check me-2"></i>Salvar Paciente
+                                    </button>
+                                    <button type="button" id="btnArquivosPaciente" class="btn btn-outline-primary d-none" onclick="abrirModalArquivos()">
+                                        <i class="ph ph-paperclip me-2"></i>Documentos / Anexos
+                                    </button>
+                                    <button type="button" class="btn btn-light border" onclick="fecharModalPaciente()">
+                                        <i class="ph ph-x me-2"></i>Cancelar
+                                    </button>
+                                </div>
+                            </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Status da Sessão (confirmar / falta / reagendar / cancelar) -->
+<div class="modal fade" id="modalStatusSessao" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold" style="color: var(--verde-escuro);"><i class="ph ph-calendar-check me-2"></i>Status da Sessão</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="statusSessaoId">
+                <p class="mb-3 text-muted small" id="statusSessaoInfo"></p>
+                <div class="mb-3">
+                    <label class="form-label">Novo status</label>
+                    <select id="statusSessaoValor" class="form-select" onchange="toggleCamposStatusSessao()">
+                        <option>Agendado</option>
+                        <option>Confirmado</option>
+                        <option>Falta</option>
+                        <option>Reagendado</option>
+                        <option>Cancelado</option>
+                        <option>Exceção Justificada</option>
+                    </select>
+                </div>
+                <div class="mb-3 d-none" id="statusSessaoNovaDataBox">
+                    <div class="row g-2">
+                        <div class="col-7">
+                            <label class="form-label">Nova data da sessão *</label>
+                            <input type="date" id="statusSessaoNovaData" class="form-control">
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label">Novo horário</label>
+                            <input type="time" id="statusSessaoNovaHora" class="form-control" step="300">
+                        </div>
+                    </div>
+                    <div class="form-text">Uma nova sessão "Agendado" será criada nesta data.</div>
+                </div>
+                <div class="mb-1 d-none" id="statusSessaoMotivoBox">
+                    <label class="form-label">Motivo</label>
+                    <input type="text" id="statusSessaoMotivo" class="form-control" placeholder="Opcional">
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-verde" onclick="salvarStatusSessao()"><i class="ph ph-check me-2"></i>Salvar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Troca obrigatória de senha (senha padrão ou fraca) -->
+<div class="modal fade" id="modalTrocarSenha" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold" style="color: var(--verde-escuro);"><i class="ph ph-lock-key me-2"></i>Troque sua senha</h5>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted">Sua senha é a padrão da instalação ou é muito fraca. Para proteger os dados dos pacientes, defina uma nova senha para continuar.</p>
+                <div class="mb-3">
+                    <label class="form-label">Senha atual</label>
+                    <input type="password" id="trocaSenhaAtual" class="form-control" autocomplete="current-password">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Nova senha</label>
+                    <input type="password" id="trocaSenhaNova" class="form-control" autocomplete="new-password">
+                    <div class="form-text">Mínimo de 8 caracteres. Evite datas, nomes e sequências.</div>
+                </div>
+                <div class="mb-1">
+                    <label class="form-label">Confirmar nova senha</label>
+                    <input type="password" id="trocaSenhaConfirma" class="form-control" autocomplete="new-password" onkeydown="if(event.key==='Enter') salvarTrocaSenha()">
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-light border" onclick="sairSistema()">Sair</button>
+                <button type="button" class="btn btn-verde" onclick="salvarTrocaSenha()"><i class="ph ph-check me-2"></i>Salvar nova senha</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Novo Pacote (a partir da visão geral) -->
+<div class="modal fade" id="modalNovoPacote" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold" style="color: var(--verde-escuro);"><i class="ph ph-package me-2"></i>Novo Pacote</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">O pacote ativo atual (se houver) será encerrado.</p>
+                <div id="novoPacoteCampos"></div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-verde" onclick="salvarNovoPacote()"><i class="ph ph-check me-2"></i>Criar Pacote</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
 <!-- Modal de Arquivos/Anexos -->
 <div class="modal fade" id="modalArquivos" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
@@ -1670,6 +1908,15 @@
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/locales-all.global.min.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
-<script src="js/script.js?v=9"></script>
+<script src="js/core.js?v=13"></script>
+    <script src="js/dashboard.js?v=13"></script>
+    <script src="js/pacientes.js?v=13"></script>
+    <script src="js/agenda.js?v=13"></script>
+    <script src="js/financeiro.js?v=13"></script>
+    <script src="js/atendimentos.js?v=13"></script>
+    <script src="js/importar-exportar.js?v=13"></script>
+    <script src="js/relatorios.js?v=13"></script>
+    <script src="js/backup.js?v=13"></script>
+    <script src="js/app.js?v=13"></script>
 </body>
 </html>

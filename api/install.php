@@ -9,10 +9,13 @@
  */
 
 // Configurações do banco de dados
-define('DB_HOST', 'localhost');
-define('DB_NAME', 'espaco_guanais');
-define('DB_USER', 'root');
-define('DB_PASS', '');
+if (is_file(__DIR__ . '/config.local.php')) {
+    require __DIR__ . '/config.local.php';
+}
+defined('DB_HOST') || define('DB_HOST', 'localhost');
+defined('DB_NAME') || define('DB_NAME', 'espaco_guanais');
+defined('DB_USER') || define('DB_USER', 'root');
+defined('DB_PASS') || define('DB_PASS', '');
 define('DB_CHARSET', 'utf8mb4');
 
 // Headers
@@ -63,6 +66,10 @@ header('Content-Type: text/html; charset=utf-8');
                 $admins = $pdo->query("SELECT COUNT(*) as total FROM usuarios WHERE tipo = 'admin'")->fetch();
                 if ((int)($admins['total'] ?? 0) > 0) {
                     if (session_status() === PHP_SESSION_NONE) {
+                        $installationFile = __DIR__ . '/.installation-id';
+                        if (is_file($installationFile)) {
+                            session_name('GUANAIS' . substr(hash('sha256', file_get_contents($installationFile)), 0, 24));
+                        }
                         session_start();
                     }
                     if (empty($_SESSION['logged_in']) || ($_SESSION['tipo'] ?? '') !== 'admin') {

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><title>Iniciar Guanais</title>
+<!-- guanais-inicializacao-v1 -->
+<p id="status">Atualizando os arquivos do sistema no navegador...</p>
+<script>
+(async () => {
+    const base = new URL('./', location.href);
+    if ('serviceWorker' in navigator) {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(registrations.filter(r => r.scope === base.href).map(r => r.unregister()));
+    }
+    if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter(k => k.startsWith('espaco-guanais-')).map(k => caches.delete(k)));
+    }
+    // Renova tambem o cache HTTP antes de carregar a pagina principal.
+    const response = await fetch(new URL('index.html', base), { cache: 'reload' });
+    if (!response.ok) throw new Error('Falha ao carregar a pagina');
+    const html = new DOMParser().parseFromString(await response.text(), 'text/html');
+    await Promise.all([...html.querySelectorAll('script[src], link[rel="stylesheet"][href]')].map(async el => {
+        const url = new URL(el.getAttribute('src') || el.getAttribute('href'), base);
+        if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) return;
+        const asset = await fetch(url, { cache: 'reload' });
+        if (!asset.ok) throw new Error('Falha ao atualizar arquivos');
+    }));
+    if (new URLSearchParams(location.search).get('reset') === '1') {
+        ['pacienteForm', 'financeiroForm', 'despesaForm', 'atendimentoForm', 'usuarioForm', 'loginForm']
+            .forEach(id => localStorage.removeItem('draft_' + id));
+        sessionStorage.removeItem('logged');
+        sessionStorage.removeItem('usuario');
+    }
+    location.replace(new URL('index.html?v=' + Date.now(), base).href);
+})().catch(() => {
+    document.getElementById('status').textContent = 'Falha ao atualizar o cache. Limpe os dados deste site nas configuracoes do navegador e abra o iniciador novamente.';
+});
+</script></html>
