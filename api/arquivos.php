@@ -62,6 +62,7 @@ switch ($method) {
 
     case 'POST':
         requirePermission('pacientes', 'criar');
+        validarCsrf($_POST);
 
         if (!isset($_FILES['arquivo']) || !isset($_POST['paciente_id'])) {
             errorResponse('Arquivo e ID do paciente são obrigatórios', 400);
@@ -122,6 +123,7 @@ switch ($method) {
 
     case 'DELETE':
         requirePermission('pacientes', 'excluir');
+        validarCsrf($_GET);
         $id = $_GET['id'] ?? null;
         if (!$id) {
             errorResponse('ID do arquivo é obrigatório', 400);

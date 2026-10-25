@@ -7,3 +7,7 @@ uploads/pacientes/*
 !uploads/pacientes/.htaccess
 api/backup.local.json
 certificado_clinica_CA.crt
+rea/
+
+# Arquivos temporários de vídeo
+video-guanais*.html

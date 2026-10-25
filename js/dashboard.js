@@ -192,7 +192,7 @@ function renderizarAlertasAgenda() {
         html += `
             <div class="agenda-alerta-item" onclick="irParaAba('pacientes'); selecionarPacienteLista('${p.id}')">
                 <span class="badge-alerta falta">${r.status_pagamento === 'Parcial' ? 'Pgto parcial' : 'A receber'}</span>
-                <span>${p.nome} — pacote ${r.tipo_pacote} com ${moedaBR(r.saldo_pagamento)} a receber</span>
+                <span>${escaparHtml(p.nome)} — pacote ${escaparHtml(r.tipo_pacote)} com ${moedaBR(r.saldo_pagamento)} a receber</span>
             </div>`;
     });
 
@@ -215,7 +215,7 @@ function renderizarAlertasAgenda() {
         html += `
             <div class="agenda-alerta-item" onclick="irParaAba('pacientes'); selecionarPacienteLista('${p.id}')">
                 <span class="badge-alerta excecao">${rotulo}</span>
-                <span>${p.nome} — ${texto}</span>
+                <span>${escaparHtml(p.nome)} — ${escaparHtml(texto)}</span>
             </div>`;
     });
 
@@ -270,8 +270,8 @@ function abrirPreviewCard(tipo, elementoCard) {
         } else {
             itensHtml = ativos.map(p => `
                 <div class="dash-preview-item" onclick="fecharPreviewCard(); navigateBySearch('${p.id}')">
-                    <div class="dpi-linha1"><span>${p.nome}</span></div>
-                    <div class="dpi-linha2">${p.telefone || 'Sem telefone'}</div>
+                    <div class="dpi-linha1"><span>${escaparHtml(p.nome)}</span></div>
+                    <div class="dpi-linha2">${escaparHtml(p.telefone || 'Sem telefone')}</div>
                 </div>
             `).join('');
         }
@@ -300,7 +300,7 @@ function abrirPreviewCard(tipo, elementoCard) {
         } else {
             itensHtml = lancamentosMes.map(f => `
                 <div class="dash-preview-item" onclick="fecharPreviewCard(); navigateBySearch('${f.paciente_id || ''}')">
-                    <div class="dpi-linha1"><span>${f.paciente_nome || 'Paciente'}</span><span>R$ ${(parseFloat(f.valor) || 0).toFixed(2)}</span></div>
+                    <div class="dpi-linha1"><span>${escaparHtml(f.paciente_nome || 'Paciente')}</span><span>R$ ${(parseFloat(f.valor) || 0).toFixed(2)}</span></div>
                     <div class="dpi-linha2">${f.data || ''} • ${f.clinica || ''}</div>
                 </div>
             `).join('');
@@ -378,12 +378,17 @@ async function carregarIndicadoresDashboard() {
              'Pacotes que terminaram nos últimos 90 dias e foram seguidos de um novo pacote')
         + card('ph-receipt', 'Ticket médio', ind.ticket_medio !== null ? moedaBR(ind.ticket_medio) : '—', '<small class="text-muted">por pacote (90 dias)</small>',
              'Valor médio dos pacotes criados nos últimos 90 dias');
+
+    // Animação em cascata nos cards de indicadores
+    aplicarStaggerEntrance('#dashIndicadores');
 }
 
 function renderDashboardSummaries() {
     atualizarSparklinesDashboard();
     renderizarAlertasAgenda();
     carregarIndicadoresDashboard();
+    // Carregar widget de lembretes WhatsApp pendentes
+    if (typeof carregarLembretesPendentes === 'function') carregarLembretesPendentes();
 
     // 0. Cards de topo (Sessões Hoje / Pacientes Ativos / Status Sessões / Resumo Financeiro)
     const hojeStr = hojeISO();

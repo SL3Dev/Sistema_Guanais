@@ -10,9 +10,10 @@ require_once 'auth.php'; // Para usar requireAuth e hasPermission
 
 // Apenas administradores podem executar este script
 requireAuth();
-if (!hasPermission('configuracoes', 'editar')) {
+if (!isset($_SESSION['tipo']) || $_SESSION['tipo'] !== 'admin') {
     errorResponse('Permissão negada. Apenas administradores podem atualizar o banco de dados.', 403);
 }
+validarCsrf($_POST);
 
 $db = Database::getInstance()->getConnection();
 

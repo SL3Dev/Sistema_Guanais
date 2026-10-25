@@ -235,6 +235,7 @@ switch ($method) {
         requirePermission('pacientes', 'criar');
         // Criar novo paciente
         $input = getJsonInput();
+        validarCsrf($input);
         if (empty($input)) $input = $_POST;
         
         // Validações
@@ -346,6 +347,7 @@ switch ($method) {
         requirePermission('pacientes', 'editar');
         // Atualizar paciente
         $input = getJsonInput();
+        validarCsrf($input);
         if (empty($input)) $input = $_POST;
         
         if (empty($input['id'])) {
@@ -414,6 +416,7 @@ switch ($method) {
         requirePermission('pacientes', 'editar');
         // Alterar apenas o status do paciente
         $input = getJsonInput();
+        validarCsrf($input);
 
         if (empty($input['id']) || empty($input['status'])) {
             errorResponse('ID e status do paciente são obrigatórios', 400);

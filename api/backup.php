@@ -63,6 +63,7 @@ switch ($method) {
     case 'PUT':
         // Salvar configuração
         $input = getJsonInput();
+        validarCsrf($input);
         $cfg = backupLerConfig();
 
         try {
@@ -113,6 +114,7 @@ switch ($method) {
 
     case 'POST':
         $input = getJsonInput();
+        validarCsrf($input);
         $acao = $input['acao'] ?? '';
 
         if ($acao === 'executar') {

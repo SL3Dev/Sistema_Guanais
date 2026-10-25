@@ -84,6 +84,7 @@ switch ($method) {
         requirePermission('despesas', 'criar');
         // Criar nova despesa
         $input = getJsonInput();
+        validarCsrf($input);
         if (empty($input)) $input = $_POST;
         
         // Validações
@@ -151,6 +152,7 @@ switch ($method) {
         requirePermission('despesas', 'editar');
         // Atualizar despesa
         $input = getJsonInput();
+        validarCsrf($input);
         if (empty($input)) $input = $_POST;
         
         if (empty($input['id'])) {
@@ -247,6 +249,7 @@ switch ($method) {
         requirePermission('despesas', 'editar');
         // Pagar parcela (endpoint específico)
         $input = getJsonInput();
+        validarCsrf($input);
         if (empty($input)) $input = $_POST;
         
         if (empty($input['id'])) {

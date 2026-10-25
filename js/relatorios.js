@@ -29,11 +29,11 @@ async function carregarRelatorioAtendimentos() {
                     atendimentos.forEach(atendimento => {
                         const tr = document.createElement('tr');
                         tr.innerHTML = `
-                            <td>${atendimento.paciente_nome}</td>
+                            <td>${escaparHtml(atendimento.paciente_nome)}</td>
                             <td>${formataDataBR(atendimento.data_atendimento)}</td>
                             <td>${atendimento.tipo_pacote}</td>
                             <td>${formataDataBR(atendimento.data_inicio_pacote)}</td>
-                            <td>${atendimento.status}</td>
+                            <td>${escaparHtml(atendimento.status)}</td>
                             <td>${atendimento.unidade}</td>
                             <td>${atendimento.observacoes || '-'}</td>
                         `;
@@ -77,7 +77,7 @@ async function carregarRelatorioFinanceiro() {
                     lancamentos.forEach(lancamento => {
                         const tr = document.createElement('tr');
                         tr.innerHTML = `
-                            <td>${lancamento.paciente_nome || ''}</td>
+                            <td>${escaparHtml(lancamento.paciente_nome || '')}</td>
                             <td>${lancamento.data || ''}</td>
                             <td>${lancamento.clinica || ''}</td>
                             <td>${lancamento.tipo_pacote || '-'}</td>
@@ -123,9 +123,9 @@ async function carregarRelatorioPacientes() {
                         const tr = document.createElement('tr');
                         tr.innerHTML = `
                             <td>${paciente.id}</td>
-                            <td>${paciente.nome}</td>
-                            <td>${paciente.telefone}</td>
-                            <td>${paciente.email || '-'}</td>
+                            <td>${escaparHtml(paciente.nome)}</td>
+                            <td>${escaparHtml(paciente.telefone)}</td>
+                            <td>${escaparHtml(paciente.email || '-')}</td>
                             <td>${paciente.ativo ? 'Ativo' : 'Inativo'}</td>
                         `;
                         tbody.appendChild(tr);
@@ -165,7 +165,7 @@ async function carregarRepasse() {
         repasseAtual = result.data;
         const r = result.data;
         const linhas = r.psicologas.map(g => `<tr>
-            <td>${g.psicologa_nome}${g.sem_valor ? `<small class="d-block text-warning">${g.sem_valor} sessão(ões) sem pacote com valor</small>` : ''}</td>
+            <td>${escaparHtml(g.psicologa_nome)}${g.sem_valor ? `<small class="d-block text-warning">${escaparHtml(String(g.sem_valor))} sessão(ões) sem pacote com valor</small>` : ''}</td>
             <td class="text-center">${g.pacientes}</td>
             <td class="text-center">${g.realizadas}</td>
             <td class="text-center">${g.faltas}</td>
@@ -259,7 +259,7 @@ async function renderProntuarioLista() {
         <div class="timeline-item${selecionado}" style="--tl-dot:${cor.bg}" onclick="carregarProntuarioNoModulo('${a.id_atendimento}')">
             <div class="tl-data">${a.data_atendimento || ''}</div>
             <div class="tl-meta">
-                <span class="tl-nome">${a.paciente_nome || ''}</span>
+                <span class="tl-nome">${escaparHtml(a.paciente_nome || '')}</span>
                 <span class="badge-custom ${badgeClassePorStatus(a.status)}">${a.status || '-'}</span>
             </div>
         </div>`;

@@ -25,8 +25,8 @@ function renderPacientes() {
             : '<span class="text-muted small">Sem pacote</span>';
         html += `<tr onclick="selecionarPacienteLista('${p.id}')" style="cursor:pointer;">
             <td>${p.id}</td>
-            <td><div class="tabela-paciente-cell">${avatarChip(p.nome)}<span>${p.nome}</span></div></td>
-            <td>${p.telefone}</td>
+            <td><div class="tabela-paciente-cell">${avatarChip(p.nome)}<span>${escaparHtml(p.nome)}</span></div></td>
+            <td>${escaparHtml(p.telefone)}</td>
             <td>${calcularIdade(p.data_nascimento)}</td>
             <td><span class="badge-custom ${badgeClasseStatusPaciente(p.status)}">${p.status || 'Ativo'}</span>${situacaoLgpd(p, termoLgpdCache?.versao) !== 'ok' ? ' <i class="ph ph-shield-warning text-warning" title="Termo LGPD pendente"></i>' : ''}</td>
             <td>${pacoteCell}</td>

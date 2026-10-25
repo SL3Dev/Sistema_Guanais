@@ -31,7 +31,7 @@ async function renderFinanceiro() {
         
         html += `<tr>
             <td>${dataFormatada}</td>
-            <td><div class="tabela-paciente-cell">${avatarChip(f.paciente_nome)}<span>${f.paciente_nome || ''}</span></div></td>
+            <td><div class="tabela-paciente-cell">${avatarChip(f.paciente_nome)}<span>${escaparHtml(f.paciente_nome || '')}</span></div></td>
             <td>${f.clinica || ''}</td>
             <td>R$ ${valor.toFixed(2)}</td>
             <td>R$ ${despesa.toFixed(2)}</td>
@@ -160,8 +160,8 @@ function renderDespesas() {
         let badgeClass = status === 'Paga' ? 'badge-success' : (status === 'Parcial' ? 'badge-warning' : 'badge-danger');
         
         html += `<tr>
-            <td>${d.descricao || ''}</td>
-            <td>${d.categoria || ''}</td>
+            <td>${escaparHtml(d.descricao || '')}</td>
+            <td>${escaparHtml(d.categoria || '')}</td>
             <td>R$ ${valor.toFixed(2)}</td>
             <td>${d.parcelas_pagas}/${numParcelas}</td>
             <td><span class="badge-custom ${badgeClass}">${status}</span></td>

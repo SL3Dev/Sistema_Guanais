@@ -138,6 +138,7 @@ switch ($method) {
         }
         
         $input = getJsonInput();
+        validarCsrf($input);
         $usuario = isset($input['usuario']) ? trim($input['usuario']) : '';
         $senha = isset($input['senha']) ? $input['senha'] : '';
         $nome = isset($input['nome']) ? trim($input['nome']) : '';
@@ -262,6 +263,7 @@ switch ($method) {
         }
         
         $input = getJsonInput();
+        validarCsrf($input);
         $id = isset($_GET['id']) ? $_GET['id'] : (isset($input['id']) ? $input['id'] : null);
         
         if (empty($id)) {
@@ -404,6 +406,7 @@ switch ($method) {
         }
         
         $input = getJsonInput();
+        validarCsrf($input);
         $usuarioId = isset($_GET['id']) ? $_GET['id'] : (isset($input['usuario_id']) ? $input['usuario_id'] : null);
         
         if (empty($usuarioId)) {

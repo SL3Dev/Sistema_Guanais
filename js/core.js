@@ -65,6 +65,44 @@ function mostrarSkeletonTabela(tbodyId, colunas, linhas = 4) {
     tbody.innerHTML = Array.from({ length: linhas }, () => `<tr>${celulas}</tr>`).join('');
 }
 
+// ====================== STAGGER ENTRANCE ======================
+// Aplica animação em cascata nos filhos diretos de um container
+function aplicarStaggerEntrance(containerSelector) {
+    if (prefereReduzirMovimento()) return;
+    const container = document.querySelector(containerSelector);
+    if (!container) return;
+    // Remove e re-adiciona a classe para reiniciar a animação
+    container.classList.remove('reveal-stagger');
+    void container.offsetWidth; // força reflow
+    container.classList.add('reveal-stagger');
+}
+
+// ====================== BARRA DE PROGRESSO ======================
+let _loadingBarEl = null;
+function mostrarLoadingBar() {
+    if (prefereReduzirMovimento()) return;
+    if (!_loadingBarEl) {
+        _loadingBarEl = document.createElement('div');
+        _loadingBarEl.className = 'loading-bar';
+        _loadingBarEl.style.width = '0%';
+        document.body.appendChild(_loadingBarEl);
+    }
+    _loadingBarEl.style.width = '70%';
+    _loadingBarEl.style.opacity = '1';
+}
+function esconderLoadingBar() {
+    if (!_loadingBarEl) return;
+    _loadingBarEl.style.width = '100%';
+    setTimeout(() => {
+        if (_loadingBarEl) {
+            _loadingBarEl.style.opacity = '0';
+            setTimeout(() => {
+                if (_loadingBarEl) _loadingBarEl.style.width = '0%';
+            }, 300);
+        }
+    }, 200);
+}
+
 // ====================== PALETA DE COMANDO (Ctrl+K / Cmd+K) ======================
 let paletaIndiceAtivo = 0;
 let paletaItens = [];
@@ -79,12 +117,24 @@ function comandosNavegacaoPaleta() {
 }
 
 function comandosAcoesRapidas() {
-    return [
+    const base = [
         { tipo: 'acao', titulo: 'Novo Paciente', icone: 'ph ph-user-plus', acao: () => { irParaAba('pacientes'); abrirNovoPaciente(); } },
         { tipo: 'acao', titulo: 'Novo Atendimento', icone: 'ph ph-plus-circle', acao: () => irParaAba('novoAtendimento') },
+        { tipo: 'acao', titulo: 'Aplicar PHQ-9 (Depressão)', icone: 'ph ph-clipboard-text', acao: () => abrirNovaEscala('PHQ-9') },
+        { tipo: 'acao', titulo: 'Aplicar GAD-7 (Ansiedade)', icone: 'ph ph-clipboard-text', acao: () => abrirNovaEscala('GAD-7') },
+        { tipo: 'acao', titulo: 'Enviar Lembrete WhatsApp', icone: 'ph ph-whatsapp-logo', acao: () => abrirModalLembrete() },
         { tipo: 'acao', titulo: 'Alternar tema claro/escuro', icone: 'ph ph-circle-half', acao: () => toggleTheme() },
         { tipo: 'acao', titulo: 'Sair do sistema', icone: 'ph ph-sign-out', acao: () => sairSistema() },
     ];
+    // Comandos contextuais baseados na aba ativa
+    const abaAtiva = document.querySelector('#mainTab .nav-link.active')?.dataset?.bsTarget?.replace('#', '');
+    if (abaAtiva === 'pacientes') {
+        base.push({ tipo: 'acao', titulo: 'Buscar Paciente por Nome', icone: 'ph ph-magnifying-glass', acao: () => { const el = document.getElementById('buscaPacientes'); if (el) el.focus(); } });
+    }
+    if (abaAtiva === 'agenda') {
+        base.push({ tipo: 'acao', titulo: 'Agendar Retorno', icone: 'ph ph-calendar-plus', acao: () => irParaAba('novoAtendimento') });
+    }
+    return base;
 }
 
 function comandosPacientesPaleta(termo) {
@@ -499,18 +549,27 @@ function initFormPersistence() {
 }
 async function apiRequest(endpoint, method = 'GET', data = null, silent = false) {
     const url = API_BASE_URL + endpoint;
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const headers = {
+        'Content-Type': 'application/json',
+    };
+    // Injeta CSRF token em requisições state-changing
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method.toUpperCase()) && csrfMeta?.content) {
+        headers['X-CSRF-Token'] = csrfMeta.content;
+    }
     const options = {
         method: method,
-        headers: {
-            'Content-Type': 'application/json',
-        },
+        headers: headers,
         credentials: 'same-origin'
     };
-    
+
     if (data && method !== 'GET') {
         options.body = JSON.stringify(data);
     }
-    
+
+    // Barra de progresso para feedback visual de carregamento
+    if (!silent) mostrarLoadingBar();
+
     try {
         const response = await fetch(url, options);
         const result = await response.json();
@@ -534,7 +593,7 @@ async function apiRequest(endpoint, method = 'GET', data = null, silent = false)
         if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method.toUpperCase())) {
             mostrarSalvo();
         }
-        
+
         return result;
     } catch (error) {
         console.error('Erro na API:', error);
@@ -545,6 +604,8 @@ async function apiRequest(endpoint, method = 'GET', data = null, silent = false)
             mostrarToast('Erro: ' + error.message, 'danger');
         }
         throw error;
+    } finally {
+        esconderLoadingBar();
     }
 }
 
@@ -577,6 +638,11 @@ async function login(usuario, senha) {
             usuarioLogado = result.data.user;
             sessionStorage.setItem('logged', 'true');
             sessionStorage.setItem('usuario', JSON.stringify(usuarioLogado));
+            // Preencher meta tag CSRF com token recebido do servidor
+            if (result.data.csrf_token) {
+                const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                if (csrfMeta) csrfMeta.content = result.data.csrf_token;
+            }
             if (result.data.trocar_senha) exigirTrocaSenha();
             return true;
         }
@@ -592,6 +658,11 @@ async function verificarAuth() {
         if (result.data && result.data.logged) {
             usuarioLogado = result.data.user;
             sessionStorage.setItem('usuario', JSON.stringify(usuarioLogado));
+            // Preencher meta tag CSRF com token recebido do servidor
+            if (result.data.csrf_token) {
+                const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                if (csrfMeta) csrfMeta.content = result.data.csrf_token;
+            }
             if (result.data.trocar_senha) exigirTrocaSenha();
             return true;
         }
@@ -1707,3 +1778,51 @@ function irParaAba(tabId) {
     }
 }
 
+
+/* ====================== SPOTLIGHT CARD ====================== */
+/* Efeito de brilho radial que segue o cursor dentro dos cards */
+function initSpotlightCards() {
+    const cards = document.querySelectorAll('.dash-card');
+    cards.forEach(card => {
+        card.addEventListener('mousemove', (e) => {
+            const rect = card.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            card.style.setProperty('--mouse-x', `${x}px`);
+            card.style.setProperty('--mouse-y', `${y}px`);
+        });
+    });
+}
+
+/* ====================== BACKGROUND PATHS ====================== */
+/* Linhas SVG animadas no fundo substituindo as pétalas estáticas */
+function initBackgroundPaths() {
+    // Só na tela de login
+    const loginContainer = document.querySelector(".login-container");
+    if (!loginContainer || loginContainer.classList.contains('has-bg-paths')) return;
+    
+    loginContainer.classList.add('has-bg-paths');
+    
+    const pathsContainer = document.createElement('div');
+    pathsContainer.className = 'bg-paths-container';
+    pathsContainer.innerHTML = `
+        <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+            <path class="bg-path bg-path-1" d="M-100,200 Q400,100 800,300 T1600,200 T2200,400" />
+            <path class="bg-path bg-path-2" d="M-100,500 Q300,400 700,600 T1400,500 T2100,700" />
+            <path class="bg-path bg-path-3" d="M-100,800 Q500,700 900,900 T1700,800 T2300,1000" />
+            <path class="bg-path bg-path-4" d="M200,-100 Q300,300 500,600 T800,1200" />
+        </svg>
+    `;
+    loginContainer.insertBefore(pathsContainer, loginContainer.firstChild);
+}
+
+// Inicializar quando o DOM estiver pronto
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+        try { initSpotlightCards(); } catch(e) { console.error('Spotlight error:', e); }
+        try { initBackgroundPaths(); } catch(e) { console.error('BackgroundPaths error:', e); }
+    });
+} else {
+    try { initSpotlightCards(); } catch(e) { console.error('Spotlight error:', e); }
+    try { initBackgroundPaths(); } catch(e) { console.error('BackgroundPaths error:', e); }
+}

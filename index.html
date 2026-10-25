@@ -29,7 +29,10 @@
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
     
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="css/style.css?v=11">
+    <link rel="stylesheet" href="css/style.css?v=22">
+
+    <!-- CSRF Token (preenchido via JS após login/auth) -->
+    <meta name="csrf-token" content="">
 </head>
 <body>
     <a href="#mainTabContent" class="skip-link">Pular para o conteúdo</a>
@@ -247,6 +250,16 @@
 
                 <!-- Indicadores (mês atual) -->
                 <div class="row g-3 mt-1" id="dashIndicadores"></div>
+
+                <!-- Lembretes WhatsApp Pendentes -->
+                <div class="row mt-3">
+                    <div class="col-md-6">
+                        <div class="caixa-guanais card-accent p-3">
+                            <h6 class="mb-2" style="color: var(--verde-escuro); font-weight: 700;"><i class="ph ph-whatsapp-logo me-2 text-success"></i>Lembretes Pendentes (Hoje)</h6>
+                            <div id="lembretesPendentesContainer"><p class="text-muted small text-center py-2">Carregando...</p></div>
+                        </div>
+                    </div>
+                </div>
 
                 <!-- Alertas da Agenda -->
                 <div class="row mt-3">
@@ -1084,6 +1097,29 @@
                                 <button type="button" class="btn btn-verde" onclick="salvarProntuarioModulo()">
                                     <i class="bi bi-save me-2"></i>Salvar Prontuário
                                 </button>
+                            </div>
+                        </div>
+                        <!-- Escalas Clínicas (PHQ-9 / GAD-7) -->
+                        <div class="caixa-guanais card-accent mt-4">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h5 class="mb-0" style="color: var(--verde-escuro); font-weight: 700;"><i class="ph ph-clipboard-text me-2"></i>Escalas Clínicas</h5>
+                                <div class="dropdown">
+                                    <button class="btn btn-sm btn-outline-verde dropdown-toggle" data-bs-toggle="dropdown">
+                                        <i class="ph ph-plus me-1"></i>Nova Escala
+                                    </button>
+                                    <ul class="dropdown-menu">
+                                        <li><a class="dropdown-item" href="#" onclick="abrirNovaEscala('PHQ-9'); return false;">PHQ-9 (Depressão)</a></li>
+                                        <li><a class="dropdown-item" href="#" onclick="abrirNovaEscala('GAD-7'); return false;">GAD-7 (Ansiedade)</a></li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <input type="hidden" id="prontuarioPacienteId">
+                            <span id="prontuarioPacienteNome" class="d-none"></span>
+                            <div id="formularioEscalaContainer"></div>
+                            <div id="historicoEscalasContainer"></div>
+                            <div style="height: 260px; margin-top: 1rem;">
+                                <canvas id="graficoEvolucaoEscalas"></canvas>
+                            </div>
                             </div>
                         </div>
                     </div>
@@ -2055,7 +2091,7 @@
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/locales-all.global.min.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
-<script src="js/core.js?v=18"></script>
+<script src="js/core.js?v=22"></script>
     <script src="js/dashboard.js?v=18"></script>
     <script src="js/pacientes.js?v=18"></script>
     <script src="js/agenda.js?v=18"></script>
@@ -2063,7 +2099,9 @@
     <script src="js/atendimentos.js?v=18"></script>
     <script src="js/importar-exportar.js?v=18"></script>
     <script src="js/relatorios.js?v=18"></script>
+    <script src="js/escalas.js?v=1"></script>
+    <script src="js/lembretes.js?v=1"></script>
     <script src="js/backup.js?v=18"></script>
-    <script src="js/app.js?v=18"></script>
+    <script src="js/app.js?v=22"></script>
 </body>
 </html>

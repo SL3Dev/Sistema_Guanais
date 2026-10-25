@@ -93,7 +93,7 @@ async function preencherPacoteAutomatico(pacienteId) {
                             <i class="bi bi-person-circle me-2 text-primary"></i>
                             <div>
                                 <strong>Paciente:</strong><br>
-                                <span class="text-muted">${pacienteInfo.nome}</span>
+                                <span class="text-muted">${escaparHtml(pacienteInfo.nome)}</span>
                             </div>
                         </div>
                         <div class="d-flex align-items-center">

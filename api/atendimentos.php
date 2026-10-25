@@ -186,6 +186,7 @@ switch ($method) {
         requirePermission('atendimentos', 'criar');
         // Criar novo atendimento
         $input = getJsonInput();
+        validarCsrf($input);
         if (empty($input)) $input = $_POST;
         
         // Validações
@@ -259,6 +260,7 @@ switch ($method) {
         requirePermission('atendimentos', 'editar');
         // Atualizar atendimento
         $input = getJsonInput();
+        validarCsrf($input);
         if (empty($input)) $input = $_POST;
         
         if (empty($input['id_atendimento'])) {
@@ -331,6 +333,7 @@ switch ($method) {
         requirePermission('atendimentos', 'editar');
         // Atualizar apenas evolução ou status
         $input = getJsonInput();
+        validarCsrf($input);
         if (empty($input)) $input = $_POST;
         
         if (empty($input['id_atendimento'])) {

@@ -100,6 +100,7 @@ switch ($method) {
         requirePermission('financeiro', 'criar');
         // Criar novo lançamento financeiro
         $input = getJsonInput();
+        validarCsrf($input);
         if (empty($input)) $input = $_POST;
         
         // Validações
@@ -169,6 +170,7 @@ switch ($method) {
         requirePermission('financeiro', 'editar');
         // Atualizar lançamento financeiro
         $input = getJsonInput();
+        validarCsrf($input);
         if (empty($input)) $input = $_POST;
         
         if (empty($input['id'])) {

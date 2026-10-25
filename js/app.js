@@ -224,6 +224,11 @@ async function selecionarPacienteLista(id) {
 // ========== TEMA ESCURO/CLARO ==========
 function toggleTheme() {
     const body = document.body;
+    // Crossfade suave entre temas (respeita prefers-reduced-motion via CSS)
+    if (!prefereReduzirMovimento()) {
+        body.classList.add('theme-transitioning');
+        setTimeout(() => body.classList.remove('theme-transitioning'), 450);
+    }
     const isDark = body.classList.toggle('dark');
     localStorage.setItem('theme', isDark ? 'dark' : 'light');
     updateThemeIcons();
@@ -248,11 +253,36 @@ if (themeToggle) {
     themeToggle.addEventListener('click', toggleTheme);
 }
 
+// ========== TRANSIÇÃO ANIMADA ENTRE TELAS ==========
+function transicaoTelaLoginApp(deId, paraId) {
+    const deEl = document.getElementById(deId);
+    const paraEl = document.getElementById(paraId);
+    if (!deEl || !paraEl) return;
+
+    if (prefereReduzirMovimento()) {
+        deEl.style.display = 'none';
+        paraEl.style.display = 'flex';
+        return;
+    }
+
+    // Animação de saída da tela atual
+    deEl.classList.add('login-exiting');
+    setTimeout(() => {
+        deEl.classList.remove('login-exiting');
+        deEl.style.display = 'none';
+        // Animação de entrada da nova tela
+        paraEl.style.display = 'flex';
+        paraEl.classList.add('app-entering');
+        setTimeout(() => {
+            paraEl.classList.remove('app-entering');
+        }, 400);
+    }, 300);
+}
+
 // ========== LOGIN ==========
 async function sairSistema() {
     await logout();
-    document.getElementById('appScreen').style.display = 'none';
-    document.getElementById('loginScreen').style.display = 'flex';
+    transicaoTelaLoginApp('appScreen', 'loginScreen');
     sessionStorage.clear();
 }
 
@@ -260,10 +290,10 @@ document.getElementById('loginForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     let user = document.getElementById('loginUser').value;
     let pass = document.getElementById('loginPass').value;
-    
-        const success = await login(user, pass);
+
+    const success = await login(user, pass);
     if (success) {
-        document.getElementById('loginScreen').style.display = 'none';
+        transicaoTelaLoginApp('loginScreen', 'appScreen');
         atualizarHeaderUsuario();
         selectModule('dashboard');
         mostrarToast('Bem-vindo ao sistema!');
@@ -276,7 +306,9 @@ async function verificarLoginSalvo() {
     if (sessionStorage.getItem('logged') === 'true') {
         const authValid = await verificarAuth();
         if (authValid) {
+            // Sessão válida: mostra app diretamente (sem animação para não atrasar reload)
             document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('appScreen').style.display = 'flex';
             atualizarHeaderUsuario();
             selectModule('dashboard');
         } else {

@@ -357,7 +357,7 @@ async function carregarAuditoriaBackup() {
             const acao = l.acao === 'importacao' ? 'Importação' : 'Backup';
             return `<tr>
                 <td>${horario}</td>
-                <td>${l.usuario_nome || ''}</td>
+                <td>${escaparHtml(l.usuario_nome || '')}</td>
                 <td>${acao}</td>
                 <td>${l.arquivo || '-'}</td>
             </tr>`;
@@ -406,7 +406,7 @@ async function carregarLogAuditoria(pagina = 1, append = false) {
         const linhas = logs.map(l => `
             <tr>
                 <td>${(l.criado_em || '').replace('T', ' ')}</td>
-                <td><div class="tabela-paciente-cell">${avatarChip(l.usuario_nome)}<span>${l.usuario_nome || ''}</span></div></td>
+                <td><div class="tabela-paciente-cell">${avatarChip(l.usuario_nome)}<span>${escaparHtml(l.usuario_nome || '')}</span></div></td>
                 <td>${l.modulo || ''}</td>
                 <td><span class="badge-custom ${badgeClasseAcaoAuditoria(l.acao)}">${l.acao || ''}</span></td>
                 <td>${l.registro_descricao || l.registro_id || '-'}</td>

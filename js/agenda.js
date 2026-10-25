@@ -78,7 +78,7 @@ function renderAgenda(dadosCustom = null) {
     document.getElementById('dashFaltas').innerText = faltasMes;
     document.getElementById('dashExcecoes').innerText = excecoes;
     document.getElementById('dashProximo').innerHTML = proximo
-        ? `${proximo.data_atendimento}${proximo.hora_atendimento ? ' ' + proximo.hora_atendimento : ''}<br><small>${proximo.paciente_nome}</small>`
+        ? `${escaparHtml(proximo.data_atendimento)}${proximo.hora_atendimento ? ' ' + escaparHtml(proximo.hora_atendimento) : ''}<br><small>${escaparHtml(proximo.paciente_nome)}</small>`
         : '—';
     
     let html = '';
@@ -100,7 +100,7 @@ function renderAgenda(dadosCustom = null) {
 
         html += `<tr>
             <td>${idAtend}</td>
-            <td><div class="tabela-paciente-cell">${avatarChip(nomePaciente)}<span>${nomePaciente}${a.psicologa_nome ? `<small class="d-block text-muted">${a.psicologa_nome}</small>` : ''}</span></div></td>
+            <td><div class="tabela-paciente-cell">${avatarChip(nomePaciente)}<span>${escaparHtml(nomePaciente)}${a.psicologa_nome ? `<small class="d-block text-muted">${escaparHtml(a.psicologa_nome)}</small>` : ''}</span></div></td>
             <td>${unidadeAtend}</td>
             <td>${dataAtend}${a.hora_atendimento ? `<br><small class="fw-semibold">${a.hora_atendimento}</small>` : ''}</td>
             <td>${tipoPacote}</td>

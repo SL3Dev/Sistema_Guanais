@@ -187,6 +187,7 @@ switch ($method) {
                     'permissoes' => $permissoes
                 ],
                 'trocar_senha' => !empty($_SESSION['trocar_senha']),
+                'csrf_token' => csrfToken(),
                 'logged' => true
             ], 'Usuário autenticado');
         } else {

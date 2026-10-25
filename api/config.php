@@ -50,8 +50,18 @@ if (isset($_SERVER['HTTP_ORIGIN'])) {
     }
 }
 header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-CSRF-Token');
 header('Access-Control-Max-Age: 86400');
+
+// Headers de segurança
+header('X-Frame-Options: SAMEORIGIN');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://fonts.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://unpkg.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://placehold.co https://ui-avatars.com; connect-src 'self';");
+if ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['SERVER_PORT'] ?? '') == 443)) {
+    header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+}
 
 // Tratar preflight requests
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
@@ -202,6 +212,29 @@ function startSession() {
         session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
         ini_set('session.use_strict_mode', '1');
         session_start();
+    }
+}
+
+/**
+ * Gera ou recupera o token CSRF da sessão.
+ * Usado em todos os formulários e requisições state-changing.
+ */
+function csrfToken() {
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+/**
+ * Valida o token CSRF enviado via header X-CSRF-Token ou campo _csrf.
+ * Retorna erro 403 e encerra se inválido.
+ */
+function validarCsrf($input = null) {
+    $token = $_SERVER['HTTP_X_CSRF_TOKEN']
+        ?? ($input['_csrf'] ?? null);
+    if (!$token || !hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
+        errorResponse('Token CSRF inválido', 403);
     }
 }
 

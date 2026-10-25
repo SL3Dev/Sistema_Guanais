@@ -1759,6 +1759,65 @@ button:focus-visible,
     table .btn-sm { padding: .45rem .6rem; }
 }
 
+/* ====================== ANIMAÇÕES NOVAS ====================== */
+
+/* Transição suave de tema (crossfade) — aplicada temporariamente via JS */
+body.theme-transitioning,
+body.theme-transitioning .app-header,
+body.theme-transitioning .caixa-guanais,
+body.theme-transitioning .card,
+body.theme-transitioning .card-modern,
+body.theme-transitioning .table-wrap,
+body.theme-transitioning .modal-content,
+body.theme-transitioning .login-card,
+body.theme-transitioning .nav-tabs,
+body.theme-transitioning .nav-pills-custom,
+body.theme-transitioning .sidebar-nav,
+body.theme-transitioning .form-control,
+body.theme-transitioning .form-select {
+    transition: background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease !important;
+}
+
+/* Transição animada entre telas Login ↔ App */
+@keyframes loginExit {
+    from { opacity: 1; transform: scale(1); }
+    to   { opacity: 0; transform: scale(0.96); }
+}
+@keyframes appEnter {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+.login-exiting {
+    animation: loginExit 0.3s ease forwards;
+    pointer-events: none;
+}
+.app-entering {
+    animation: appEnter 0.4s ease forwards;
+}
+
+/* Staggered entrance para cards e linhas de tabela */
+@keyframes revealStagger {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+.reveal-stagger > * {
+    animation: revealStagger 0.35s ease both;
+}
+.reveal-stagger > *:nth-child(1)  { animation-delay: 0ms; }
+.reveal-stagger > *:nth-child(2)  { animation-delay: 50ms; }
+.reveal-stagger > *:nth-child(3)  { animation-delay: 100ms; }
+.reveal-stagger > *:nth-child(4)  { animation-delay: 150ms; }
+.reveal-stagger > *:nth-child(5)  { animation-delay: 200ms; }
+.reveal-stagger > *:nth-child(n+6) { animation-delay: 250ms; }
+
+/* Barra de progresso no topo durante carregamento */
+.loading-bar {
+    position: fixed; top: 0; left: 0; height: 3px; z-index: 9999;
+    background: var(--verde);
+    transition: width 0.3s ease;
+    pointer-events: none;
+}
+
 /* Respeita quem pediu menos animação no sistema operacional */
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -1767,6 +1826,9 @@ button:focus-visible,
         transition-duration: .01ms !important;
         scroll-behavior: auto !important;
     }
+    .reveal-stagger > * { animation: none !important; opacity: 1 !important; transform: none !important; }
+    .login-exiting, .app-entering { animation: none !important; opacity: 1 !important; transform: none !important; }
+    .loading-bar { transition: none !important; }
 }
 
 body.dark { --ouro-texto: #E7C29C; }
@@ -1789,4 +1851,128 @@ body.dark { --ouro-texto: #E7C29C; }
     .dash-card .dash-card-chevron { display: none; }
     .dash-card .dash-value { font-size: 1.45rem !important; overflow-wrap: anywhere; }
     .dash-card .dash-card-head { flex-direction: column; align-items: flex-start; gap: 6px; }
+}
+/* ====================== SPOTLIGHT CARD ====================== */
+/* Efeito de brilho radial que segue o cursor dentro dos cards (estilo Vercel/Linear) */
+.dash-card {
+    position: relative;
+    overflow: hidden;
+}
+.dash-card::before {
+    content: '';
+    position: absolute;
+    top: var(--mouse-y, 50%);
+    left: var(--mouse-x, 50%);
+    width: 300px;
+    height: 300px;
+    background: radial-gradient(circle, rgba(86, 117, 104, 0.15) 0%, transparent 70%);
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+    z-index: 0;
+}
+.dash-card:hover::before {
+    opacity: 1;
+}
+.dash-card > * {
+    position: relative;
+    z-index: 1;
+}
+body.dark .dash-card::before {
+    background: radial-gradient(circle, rgba(192, 138, 92, 0.2) 0%, transparent 70%);
+}
+
+/* ====================== EXPANDABLE TABS ====================== */
+/* Abas da sidebar com expansão suave e indicador animado */
+.sidebar-nav .nav-link {
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sidebar-nav .nav-link::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%) scaleY(0);
+    width: 3px;
+    height: 60%;
+    background: var(--verde);
+    border-radius: 0 2px 2px 0;
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sidebar-nav .nav-link.active::after,
+.sidebar-nav .nav-link:hover::after {
+    transform: translateY(-50%) scaleY(1);
+}
+.sidebar-nav .nav-link .nav-text {
+    display: inline-block;
+    transition: transform 0.3s ease, opacity 0.3s ease;
+}
+.sidebar-nav .nav-link:hover .nav-text {
+    transform: translateX(4px);
+}
+.sidebar-nav .nav-link .ph {
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sidebar-nav .nav-link:hover .ph {
+    transform: scale(1.15);
+}
+
+/* ====================== BACKGROUND PATHS ====================== */
+/* Linhas SVG animadas no fundo substituindo as pétalas estáticas */
+.bg-paths-container {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+}
+.bg-paths-container svg {
+    width: 100%;
+    height: 100%;
+}
+.bg-path {
+    fill: none;
+    stroke: var(--verde-pale);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    opacity: 0.4;
+    stroke-dasharray: 1000;
+    stroke-dashoffset: 1000;
+    animation: drawPath 8s ease-in-out infinite;
+}
+.bg-path-1 { animation-delay: 0s; }
+.bg-path-2 { animation-delay: 2s; }
+.bg-path-3 { animation-delay: 4s; }
+.bg-path-4 { animation-delay: 6s; }
+
+@keyframes drawPath {
+    0% { stroke-dashoffset: 1000; opacity: 0; }
+    20% { opacity: 0.4; }
+    80% { opacity: 0.4; }
+    100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+body.dark .bg-path {
+    stroke: var(--ouro);
+    opacity: 0.2;
+}
+
+/* Esconder pétalas antigas quando paths estiverem ativos */
+.login-container.has-bg-paths .petal {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dash-card::before { transition: none; }
+    .sidebar-nav .nav-link,
+    .sidebar-nav .nav-link::after,
+    .sidebar-nav .nav-link .nav-text,
+    .sidebar-nav .nav-link .ph { transition: none; }
+    .bg-path { animation: none; stroke-dashoffset: 0; opacity: 0.3; }
 }

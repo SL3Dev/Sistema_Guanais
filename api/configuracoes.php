@@ -103,6 +103,7 @@ switch ($method) {
         // Criar nova configuração
         $input = getJsonInput();
         if (empty($input)) $input = $_POST;
+        validarCsrf($input);
 
         $errors = [];
         if (empty($input['chave'])) $errors[] = 'Chave é obrigatória';
@@ -146,6 +147,7 @@ switch ($method) {
         // Atualizar configuração
         $input = getJsonInput();
         if (empty($input)) $input = $_POST;
+        validarCsrf($input);
         
         if (empty($input['chave'])) {
             errorResponse('Chave da configuração é obrigatória', 400);
